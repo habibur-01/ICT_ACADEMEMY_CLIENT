@@ -34,15 +34,15 @@ export function AdminPage() {
 
   const { data: stats } = useQuery({
     queryKey: ["admin", "stats"],
-    queryFn: () => api("/admin/stats"),
+    queryFn: () => api.get("/admin/stats"),
   });
   const { data: students = [] } = useQuery({
     queryKey: ["admin", "students"],
-    queryFn: () => api("/admin/students"),
+    queryFn: () => api.get("/admin/students"),
   });
   const { data: messages = [] } = useQuery({
     queryKey: ["admin", "messages"],
-    queryFn: () => api("/admin/messages"),
+    queryFn: () => api.get("/admin/messages"),
   });
   const { data: qs = [] } = useQuery({
     queryKey: ["admin", "questions", cid],

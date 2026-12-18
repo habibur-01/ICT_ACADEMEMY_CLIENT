@@ -12,6 +12,13 @@ import LoginPage from "../pages/auth/LoginPage";
 import RegisterPage from "../pages/auth/RegisterPage";
 import { GuestRoute } from "./GuestRoute";
 import { ProtectedRoute } from "./ProtectedRoute";
+import AdminOverviewPage from "../pages/admin/AdminOverviewPage";
+import AdminLayout from "../layouts/AdminLayout";
+import AdminCoursesPage from "../pages/admin/AdminCoursesPage";
+import AdminExamsPage from "../pages/admin/AdminExamsPage";
+import AdminTeamPage from "../pages/admin/AdminTeamPage";
+import AdminStudentsPage from "../pages/admin/AdminStudentsPage";
+import AdminMessagesPage from "../pages/admin/AdminMessagesPage";
 
 export function AppRoutes() {
   return (
@@ -65,10 +72,17 @@ export function AppRoutes() {
         path="/admin"
         element={
           <ProtectedRoute role="admin">
-            <AdminPage />
+            <AdminLayout />
           </ProtectedRoute>
         }
-      />
+      >
+        <Route index element={<AdminOverviewPage />} />
+        <Route path="courses" element={<AdminCoursesPage />} />
+        <Route path="exams" element={<AdminExamsPage />} />
+        <Route path="team" element={<AdminTeamPage />} />
+        <Route path="students" element={<AdminStudentsPage />} />
+        <Route path="messages" element={<AdminMessagesPage />} />
+      </Route>
 
       {/* 404 Not Found */}
       <Route path="*" element={<NotFoundPage />} />
