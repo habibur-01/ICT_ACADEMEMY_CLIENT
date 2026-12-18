@@ -1,9 +1,9 @@
-import { useLocation } from "react-router-dom";
+import { Outlet, useLocation } from "react-router-dom";
 import S from "../data/content";
 import { Navbar } from "../components/navbar/Navbar";
 import { ToTop } from "../components/ToTop";
 
-export function MainLayout({ children }) {
+export function MainLayout() {
   const { pathname } = useLocation();
 
   const showFooter =
@@ -14,7 +14,9 @@ export function MainLayout({ children }) {
   return (
     <div className="h-100vh flex flex-col overflow-hidden">
       <Navbar />
-      <main className="flex-1">{children}</main>
+      <main className="flex-1">
+        <Outlet />
+      </main>
       {showFooter && (
         <div
           className="mt-auto"

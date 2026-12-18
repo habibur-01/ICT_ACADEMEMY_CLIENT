@@ -19,14 +19,18 @@ import AdminExamsPage from "../pages/admin/AdminExamsPage";
 import AdminTeamPage from "../pages/admin/AdminTeamPage";
 import AdminStudentsPage from "../pages/admin/AdminStudentsPage";
 import AdminMessagesPage from "../pages/admin/AdminMessagesPage";
+import { MainLayout } from "../layouts/MainLayout";
+import AdminEnrollments from "../pages/admin/AdminEnrollments";
 
 export function AppRoutes() {
   return (
     <Routes>
       {/* Common Routes */}
-      <Route path="/" element={<HomePage />} />
-      <Route path="/courses" element={<CoursesPage />} />
-      <Route path="/course/:id" element={<CourseDetailPage />} />
+      <Route path="/" element={<MainLayout />}>
+        <Route index element={<HomePage />} />
+        <Route path="courses" element={<CoursesPage />} />
+        <Route path="course/:id" element={<CourseDetailPage />} />
+      </Route>
 
       {/* Auth Routes */}
       <Route
@@ -82,6 +86,7 @@ export function AppRoutes() {
         <Route path="team" element={<AdminTeamPage />} />
         <Route path="students" element={<AdminStudentsPage />} />
         <Route path="messages" element={<AdminMessagesPage />} />
+        <Route path="enrollments" element={<AdminEnrollments />} />
       </Route>
 
       {/* 404 Not Found */}

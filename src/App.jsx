@@ -2,7 +2,6 @@ import { useEffect } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { api } from "./api/client";
 import { useReveal } from "./hooks/useReveal";
-import { MainLayout } from "./layouts/MainLayout";
 import { AppRoutes } from "./routes/AppRoutes";
 
 export default function App() {
@@ -47,8 +46,8 @@ export default function App() {
   }, [navigate]);
 
   return (
-    <MainLayout>
+    <>
       <AppRoutes />
-    </MainLayout>
+    </>
   );
 }
