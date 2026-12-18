@@ -47,8 +47,8 @@ export default function AdminStudentsPage() {
           </thead>
 
           <tbody className="divide-y">
-            {students.length > 0 ? (
-              students.map((student, index) => (
+            {students?.length > 0 ? (
+              students?.map((student, index) => (
                 <tr key={student.id || student._id || index}>
                   <td className="px-5 py-4">{index + 1}</td>
 

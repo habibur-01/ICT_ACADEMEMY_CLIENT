@@ -20,3 +20,7 @@ export const RESEND_VERIFICATION_ENDPOINT = "/api/resend-verification";
 export const COURSES_ENDPOINT = "/api/courses";
 export const MY_COURSES_ENDPOINT = "/api/my";
 export const INSTRUCTORS_ENDPOINT = "/api/instructors";
+
+// Admin endpoints
+export const ADMIN_STUDENTS_ENDPOINT = "/api/admin/students";
+export const ADMIN_MESSAGES_ENDPOINT = "/api/admin/messages";

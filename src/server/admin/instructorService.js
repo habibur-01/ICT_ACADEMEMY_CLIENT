@@ -1,32 +1,33 @@
 
 import { api } from "../../api/client";
+import { INSTRUCTORS_ENDPOINT } from "../../endpoint";
 
 export const instructorService = {
   getAll: async () => {
-    const { data } = await api.get("/instructors");
-    return data.data;
+    const res = await api.get(INSTRUCTORS_ENDPOINT);
+    return res.data;
   },
 
   create: async (payload) => {
-    const { data } = await api.post(
+    const res = await api.post(
       "/admin/instructors",
       payload
     );
-    return data;
+    return res.data;
   },
 
   updatePhoto: async (id, image) => {
-    const { data } = await api.put(
+    const res = await api.put(
       `/admin/instructors/${id}/photo`,
       { image }
     );
-    return data;
+    return res.data;
   },
 
   delete: async (id) => {
-    const { data } = await api.delete(
+    const res = await api.delete(
       `/admin/instructors/${id}`
     );
-    return data;
+    return res.data;
   },
 };

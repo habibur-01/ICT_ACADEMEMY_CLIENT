@@ -3,8 +3,8 @@ import AdminSidebar from "../components/navbar/AdminSidebar";
 
 export default function AdminLayout() {
   return (
-    <div className="dash overflow-hidden">
-      <div className="sd">
+    <div className="dash h-screen min-h-dvh overflow-hidden">
+      <div className="sd h-[calc(100vh-68px)]">
         <AdminSidebar />
       </div>
 

@@ -12,7 +12,7 @@ export function MainLayout({ children }) {
     pathname.startsWith("/course/");
 
   return (
-    <div className="min-h-dvh flex flex-col">
+    <div className="h-100vh flex flex-col overflow-hidden">
       <Navbar />
       <main className="flex-1">{children}</main>
       {showFooter && (
