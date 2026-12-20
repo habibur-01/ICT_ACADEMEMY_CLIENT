@@ -198,7 +198,7 @@ export function AppRoutes() {
         <Route path="team" element={<AdminTeamPage />} />
         <Route path="students" element={<AdminStudentsPage />} />
         <Route path="messages" element={<AdminMessagesPage />} />
-        <Route path="enrollments" element={<AdminEnrollments />} />
+        <Route path="students/enrollments" element={<AdminEnrollments />} />
         {/* Main Menu Direct Routes */}
         <Route path="instructors" element={<AdminInstructorsPage />} />
         <Route path="assignments" element={<AdminAssignmentsPage />} />
