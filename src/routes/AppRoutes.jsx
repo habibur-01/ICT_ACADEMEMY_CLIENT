@@ -23,6 +23,7 @@ import { MainLayout } from "../layouts/MainLayout";
 import AdminEnrollments from "../pages/admin/AdminEnrollments";
 import { PublicTestsPage } from "../pages/common/PublicTestsPage";
 import { FeesPage } from "../pages/common/FeesPage";
+import { PolicyPage } from "../pages/common/PolicyPage";
 import { StudentLayout } from "../layouts/StudentLayout";
 import { TeacherLayout } from "../layouts/TeacherLayout";
 import { UnauthorizedPage } from "../pages/common/UnauthorizedPage";
@@ -83,6 +84,8 @@ export function AppRoutes() {
         <Route path="course/:id" element={<CourseDetailPage />} />
         <Route path="/tests" element={<PublicTestsPage />} />
         <Route path="/fees" element={<FeesPage />} />
+        <Route path="/privacy" element={<PolicyPage type="privacy" />} />
+        <Route path="/refund" element={<PolicyPage type="refund" />} />
         {/* Auth Routes */}
         <Route
           path="/login"
@@ -110,7 +113,7 @@ export function AppRoutes() {
       <Route
         path="/student"
         element={
-          <ProtectedRoute allowedRoles={['student', 'teacher', 'admin']}>
+          <ProtectedRoute allowedRoles={["student", "teacher", "admin"]}>
             <StudentLayout />
           </ProtectedRoute>
         }
@@ -134,7 +137,7 @@ export function AppRoutes() {
       <Route
         path="/teacher"
         element={
-          <ProtectedRoute allowedRoles={['teacher', 'admin']}>
+          <ProtectedRoute allowedRoles={["teacher", "admin"]}>
             <TeacherLayout />
           </ProtectedRoute>
         }
@@ -167,7 +170,7 @@ export function AppRoutes() {
       <Route
         path="/admin"
         element={
-          <ProtectedRoute allowedRoles={['admin']}>
+          <ProtectedRoute allowedRoles={["admin"]}>
             <AdminLayout />
           </ProtectedRoute>
         }
@@ -198,16 +201,28 @@ export function AppRoutes() {
         <Route path="cms" element={<AdminCmsPage />} />
         <Route path="roles" element={<AdminRolesPage />} />
         <Route path="activity-logs" element={<AdminActivityLogsPage />} />
-        <Route path="automated-certificates" element={<AdminAutoCertificatesPage />} />
+        <Route
+          path="automated-certificates"
+          element={<AdminAutoCertificatesPage />}
+        />
         {/* Direct Sub-route Aliases */}
-        <Route path="certificates/automation" element={<AdminAutoCertificatesPage />} />
+        <Route
+          path="certificates/automation"
+          element={<AdminAutoCertificatesPage />}
+        />
         <Route path="finance/gateways" element={<AdminPaymentGatewayPage />} />
         <Route path="finance/coupons" element={<AdminCouponsPage />} />
         <Route path="finance/revenue" element={<AdminRevenuePage />} />
         <Route path="system/roles" element={<AdminRolesPage />} />
-        <Route path="system/activity-logs" element={<AdminActivityLogsPage />} />
+        <Route
+          path="system/activity-logs"
+          element={<AdminActivityLogsPage />}
+        />
         {/* Legacy Redirects */}
-        <Route path="users" element={<Navigate to="/admin/students" replace />} />
+        <Route
+          path="users"
+          element={<Navigate to="/admin/students" replace />}
+        />
         <Route
           path="enrollments"
           element={<Navigate to="/admin/students/enrollments" replace />}
