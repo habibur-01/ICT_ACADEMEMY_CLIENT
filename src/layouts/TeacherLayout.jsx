@@ -1,82 +1,30 @@
 import { useState } from 'react';
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
 import {
-  Award,
   BookOpen,
-  CalendarDays,
-  ClipboardList,
   ExternalLink,
-  FileCheck2,
-  Folder,
-  LayoutGrid,
-  ListTree,
   LogOut,
-  Megaphone,
   Menu,
-  MessageCircle,
-  MessagesSquare,
   Moon,
-  Settings,
   Shield,
   Sun,
-  User,
-  Users,
   X,
 } from 'lucide-react';
 import { useTheme } from '../context/ThemeContext';
 import { useAuth } from '../context/AuthContext';
 import { BrandLogo } from '../components/BrandLogo';
+import { TEACHER_SECTIONS } from '../data/menu';
 
 
-
-
-
-
-const TEACHER_SECTIONS = [
-  {
-    heading: 'OVERVIEW',
-    items: [
-      { to: '/teacher', label: 'Dashboard', icon: LayoutGrid, end: true },
-      { to: '/teacher/courses', label: 'My Courses', icon: BookOpen },
-      { to: '/teacher/students', label: 'My Students', icon: Users },
-      { to: '/teacher/materials', label: 'Course Materials', icon: Folder },
-    ],
-  },
-  {
-    heading: 'ACADEMIC MANAGEMENT',
-    items: [
-      { to: '/teacher/modules-lessons', label: 'Modules & Lessons', icon: ListTree },
-      { to: '/teacher/exams', label: 'Exams & Quizzes', icon: ClipboardList },
-      { to: '/teacher/assignments', label: 'Assignments', icon: FileCheck2 },
-      { to: '/teacher/live-classes', label: 'Live Classes', icon: CalendarDays },
-      { to: '/teacher/results', label: 'Student Results', icon: Award },
-    ],
-  },
-  {
-    heading: 'COMMUNICATION',
-    items: [
-      { to: '/teacher/announcements', label: 'Announcements', icon: Megaphone },
-      { to: '/teacher/messages', label: 'Messages', icon: MessageCircle },
-      { to: '/teacher/discussions', label: 'Discussions', icon: MessagesSquare },
-    ],
-  },
-  {
-    heading: 'ACCOUNT',
-    items: [
-      { to: '/teacher/profile', label: 'My Profile', icon: User },
-      { to: '/teacher/settings', label: 'Settings', icon: Settings },
-    ],
-  },
-];
 
 export function TeacherLayout() {
   const { theme, toggleTheme } = useTheme();
-  const { profile, signOut } = useAuth();
+  const { profile, logout } = useAuth();
   const navigate = useNavigate();
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
   return (
-    <div className="flex h-screen w-full overflow-hidden bg-[var(--bg)] text-[var(--tx)]">
+    <div className="flex h-screen w-full overflow-hidden bg-bg text-text">
       {sidebarOpen && (
         <div
           className="fixed inset-0 z-40 bg-slate-950/60 lg:hidden no-print"
@@ -103,7 +51,7 @@ export function TeacherLayout() {
         </div>
 
         <nav className="sidebar-scroll flex-1 overflow-y-auto px-3 py-4">
-          {TEACHER_SECTIONS.map((section, idx) => (
+          {TEACHER_SECTIONS?.map((section, idx) => (
             <div
               key={section.heading}
               className={idx > 0 ? 'mt-4 pt-4 border-t border-[var(--sidebar-border)]' : ''}
@@ -168,7 +116,7 @@ export function TeacherLayout() {
           </Link>
           <button
             onClick={async () => {
-              await signOut();
+              await logout();
               navigate('/');
             }}
             className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium text-red-300 hover:bg-red-500/10"

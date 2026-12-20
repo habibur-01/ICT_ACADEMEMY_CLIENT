@@ -1,16 +1,23 @@
 import {
     Award,
     BookOpen,
+    CalendarDays,
     ClipboardList,
+    FileCheck2,
     FileText,
+    Folder,
     History,
     LayoutGrid,
     LayoutTemplate,
+    ListTree,
     Megaphone,
     MessageCircle,
+    MessagesSquare,
+    Settings,
     Sparkles,
     Ticket,
     TrendingUp,
+    User,
     UserCheck,
     Users,
     Wallet,
@@ -167,4 +174,41 @@ export const ADMIN_SECTIONS = [
             },
         ],
     },
+];
+
+export const TEACHER_SECTIONS = [
+  {
+    heading: 'OVERVIEW',
+    items: [
+      { to: '/teacher', label: 'Dashboard', icon: LayoutGrid, end: true },
+      { to: '/teacher/courses', label: 'My Courses', icon: BookOpen },
+      { to: '/teacher/students', label: 'My Students', icon: Users },
+      { to: '/teacher/materials', label: 'Course Materials', icon: Folder },
+    ],
+  },
+  {
+    heading: 'ACADEMIC MANAGEMENT',
+    items: [
+      { to: '/teacher/modules-lessons', label: 'Modules & Lessons', icon: ListTree },
+      { to: '/teacher/exams', label: 'Exams & Quizzes', icon: ClipboardList },
+      { to: '/teacher/assignments', label: 'Assignments', icon: FileCheck2 },
+      { to: '/teacher/live-classes', label: 'Live Classes', icon: CalendarDays },
+      { to: '/teacher/results', label: 'Student Results', icon: Award },
+    ],
+  },
+  {
+    heading: 'COMMUNICATION',
+    items: [
+      { to: '/teacher/announcements', label: 'Announcements', icon: Megaphone },
+      { to: '/teacher/messages', label: 'Messages', icon: MessageCircle },
+      { to: '/teacher/discussions', label: 'Discussions', icon: MessagesSquare },
+    ],
+  },
+  {
+    heading: 'ACCOUNT',
+    items: [
+      { to: '/teacher/profile', label: 'My Profile', icon: User },
+      { to: '/teacher/settings', label: 'Settings', icon: Settings },
+    ],
+  },
 ];
