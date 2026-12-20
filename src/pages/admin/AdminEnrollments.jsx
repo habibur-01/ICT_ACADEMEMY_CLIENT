@@ -249,11 +249,10 @@ export default function AdminEnrollments() {
                     </td>
                     <td className="px-4 py-3.5">
                       <span
-                        className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold capitalize ${
-                          item.status === "active"
+                        className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold capitalize ${item.status === "active"
                             ? "bg-ok/15 text-ok"
                             : "bg-primary/15 text-primary"
-                        }`}
+                          }`}
                       >
                         {item.status}
                       </span>

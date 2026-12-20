@@ -5,9 +5,15 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "../../api/client";
 import { useAuth } from "../../context/AuthContext";
 import { useCourses, useMyCourses } from "../../hooks/useCourses";
-import { LV, TC, CHS, CH } from "../../data/constants";
+import { LV, CHS, CH } from "../../data/constants";
 import { enrollSchema } from "../../utils/validation";
 import { tkn } from "../../utils/format";
+
+const THUMB_GRADIENTS = {
+  ssc: "bg-[linear-gradient(135deg,#0f766e,#1d3fd6)]",
+  hsc: "bg-[linear-gradient(135deg,#1d3fd6,#7a35e8)]",
+  adm: "bg-[linear-gradient(135deg,#e5322d,#b4236c)]",
+};
 
 export function CourseDetailPage() {
   const { id } = useParams();
@@ -33,54 +39,67 @@ export function CourseDetailPage() {
   const en = mine.courses.some((x) => String(x.id) === String(c.id));
 
   return (
-    <div className="w pg">
-      <div className="two">
+    <div className="max-w-[1120px] mx-auto px-[18px] pt-[26px] pb-10">
+      <div className="grid grid-cols-1 md:grid-cols-[1.6fr_1fr] gap-[22px] items-start">
         <div>
-          <span className="tg">{LV[c.level]}</span>
-          <h2 style={{ margin: "8px 0" }}>{c.title}</h2>
-          <p className="mu">
+          <span className="inline-block text-xs bg-[#e5322d1a] text-[var(--pr)] px-[9px] py-[2px] rounded-full font-semibold">
+            {LV[c.level]}
+          </span>
+          <h2 className="my-2 text-2xl font-bold">{c.title}</h2>
+          <p className="text-[var(--mu)]">
             ইন্সট্রাক্টর: <b>{c.teacher}</b> · {c.qn} টি MCQ · পরীক্ষা{" "}
             {c.minutes} মিনিট, পাস মার্ক {c.pass}%
           </p>
-          <p>{c.about}</p>
-          <div className="c">
-            <h3>কোর্স কনটেন্ট</h3>
-            <ul className="ls">
+          <p className="my-3">{c.about}</p>
+          <div className="bg-[var(--cd)] border border-[var(--bd)] rounded-2xl p-[18px]">
+            <h3 className="font-bold text-lg mb-2">কোর্স কনটেন্ট</h3>
+            <ul className="list-none m-0 p-0">
               {(CHS[c.level] || CH).map((x, i) => (
-                <li key={i}>
+                <li
+                  key={i}
+                  className="py-[11px] px-1 border-b border-[var(--bd)] last:border-b-0 flex justify-between text-[15px]"
+                >
                   <span>
                     Chapter {i + 1}: {x}
                   </span>
-                  <span className="mu">{en || i < 1 ? "▶" : "🔒"}</span>
+                  <span className="text-[var(--mu)]">{en || i < 1 ? "▶" : "🔒"}</span>
                 </li>
               ))}
             </ul>
           </div>
         </div>
-        <div className="c">
+        <div className="bg-[var(--cd)] border border-[var(--bd)] rounded-2xl p-[18px]">
           {c.image ? (
-            <img className="cimg" src={c.image} alt="" />
+            <img
+              className="w-full h-[132px] object-cover rounded-[10px] mb-3"
+              src={c.image}
+              alt=""
+            />
           ) : (
-            <div className={"th " + TC[c.level]}>ফ্রি প্রিভিউ ▶</div>
+            <div
+              className={`h-[132px] rounded-xl text-white flex flex-col justify-center items-center font-bold text-[22px] mb-3 shadow-[inset_0_-40px_50px_#0003] ${
+                THUMB_GRADIENTS[c.level] || THUMB_GRADIENTS.hsc
+              }`}
+            >
+              ফ্রি প্রিভিউ ▶
+            </div>
           )}
-          <div className="pr" style={{ margin: "0 0 14px" }}>
+          <div className="flex justify-between items-center mb-3.5">
             <span>
-              <b style={{ fontSize: 28 }}>{tkn(c.price)}</b>
-              <s>{tkn(c.old)}</s>
+              <b className="text-[28px]">{tkn(c.price)}</b>
+              <s className="text-[var(--mu)] text-[13px] ml-1.5">{tkn(c.old)}</s>
             </span>
           </div>
           {!user ? (
             <button
-              className="b"
-              style={{ width: "100%" }}
+              className="w-full bg-[var(--pr)] text-white border-0 rounded-[10px] px-[18px] py-[9px] font-semibold text-[15px] cursor-pointer"
               onClick={() => navigate("/login")}
             >
               লগইন করে ভর্তি হন
             </button>
           ) : en ? (
             <button
-              className="b k"
-              style={{ width: "100%" }}
+              className="w-full bg-[var(--ok)] text-white border-0 rounded-[10px] px-[18px] py-[9px] font-semibold text-[15px] cursor-pointer"
               onClick={() => navigate("/exam/" + c.id)}
             >
               MCQ পরীক্ষা দিন
@@ -98,6 +117,7 @@ export function CourseDetailPage() {
                 <form onSubmit={handleSubmit} noValidate>
                   <select
                     name="method"
+                    className="w-full px-[13px] py-[11px] mt-1.5 mb-3 rounded-[10px] border border-[var(--bd)] bg-[var(--bg)] text-[var(--tx)] font-inherit"
                     value={values.method}
                     onChange={handleChange}
                     onBlur={handleBlur}
@@ -108,20 +128,20 @@ export function CourseDetailPage() {
                   </select>
                   <input
                     name="trx"
+                    className="w-full px-[13px] py-[11px] mt-1.5 mb-3 rounded-[10px] border border-[var(--bd)] bg-[var(--bg)] text-[var(--tx)] font-inherit"
                     placeholder="Transaction ID"
                     value={values.trx}
                     onChange={handleChange}
                     onBlur={handleBlur}
                   />
                   {touched.trx && errors.trx && (
-                    <span className="field-err" style={{ marginTop: -6, marginBottom: 10 }}>
+                    <span className="block -mt-1.5 mb-2.5 text-[12.5px] font-medium text-[var(--pr)]">
                       {errors.trx}
                     </span>
                   )}
                   <button
                     type="submit"
-                    className="b"
-                    style={{ width: "100%" }}
+                    className="w-full bg-[var(--pr)] text-white border-0 rounded-[10px] px-[18px] py-[9px] font-semibold text-[15px] cursor-pointer disabled:opacity-60"
                     disabled={enrollMutation.isPending}
                   >
                     {enrollMutation.isPending
@@ -132,7 +152,7 @@ export function CourseDetailPage() {
               )}
             </Formik>
           )}
-          <p className="er">{e}</p>
+          {e && <p className="text-[var(--pr)] text-sm min-h-[20px] mt-2">{e}</p>}
         </div>
       </div>
     </div>

@@ -244,7 +244,7 @@ export default function AdminTopbar({
                   setProfileOpen(false);
                   onLogout?.();
                 }}
-                className="flex w-full items-center gap-2.5 px-3.5 py-2 text-sm font-medium text-primary transition hover:bg-bg"
+                className="flex w-full items-center gap-2.5 px-3.5 py-2 text-sm font-medium text-primary transition hover:bg-bg cursor-pointer"
               >
                 <LogOut size={16} />
                 <span>Logout</span>

@@ -1,0 +1,87 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <defs>
+    
+    <radialGradient id="bgGrad" cx="50%" cy="22%" r="85%">
+      <stop offset="0%" stop-color="#1d4ed8" />
+      <stop offset="52%" stop-color="#0f257a" />
+      <stop offset="100%" stop-color="#060c26" />
+    </radialGradient>
+
+    
+    <filter id="glow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="3.5" result="blur" />
+      <feMerge>
+        <feMergeNode in="blur" />
+        <feMergeNode in="SourceGraphic" />
+      </feMerge>
+    </filter>
+
+    
+    <linearGradient id="redGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#ff4d47" />
+      <stop offset="100%" stop-color="#d6241f" />
+    </linearGradient>
+
+    
+    <linearGradient id="blueGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#3b82f6" />
+      <stop offset="100%" stop-color="#1d3fd6" />
+    </linearGradient>
+
+    
+    <linearGradient id="pageGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff" />
+      <stop offset="100%" stop-color="#dbeafe" />
+    </linearGradient>
+  </defs>
+
+  
+  <rect x="8" y="8" width="240" height="240" rx="52" fill="url(#bgGrad)" />
+  <rect x="14" y="14" width="228" height="228" rx="46" fill="none" stroke="#60a5fa" stroke-opacity="0.35" stroke-width="2.5" />
+
+  
+  <g filter="url(#glow)" fill="none" stroke="#93c5fd" stroke-width="2.5" stroke-opacity="0.85">
+    <path d="M84 128 C98 104, 158 104, 172 128" />
+    <path d="M74 188 C94 216, 162 216, 182 188" />
+    <path d="M88 188 C108 206, 148 206, 168 188" stroke-opacity="0.55" />
+    
+    <circle cx="104" cy="112" r="3.5" fill="#e0f2fe" stroke="none" />
+    <circle cx="128" cy="118" r="4" fill="#e0f2fe" stroke="none" />
+    <circle cx="152" cy="112" r="3.5" fill="#e0f2fe" stroke="none" />
+    <circle cx="96" cy="198" r="3.5" fill="#e0f2fe" stroke="none" />
+    <circle cx="128" cy="206" r="4" fill="#e0f2fe" stroke="none" />
+    <circle cx="160" cy="198" r="3.5" fill="#e0f2fe" stroke="none" />
+  </g>
+
+  
+  <g stroke="#080e28" stroke-width="4" stroke-linejoin="round">
+    
+    <path d="M96 86 V108 C110 116, 128 122, 128 122 V96 Z" fill="url(#pageGrad)" />
+    <path d="M160 86 V108 C146 116, 128 122, 128 122 V96 Z" fill="url(#blueGrad)" />
+    
+    <polygon points="128,44 190,68 128,92 66,68" fill="url(#pageGrad)" />
+    
+    <ellipse cx="128" cy="68" rx="8" ry="4.5" fill="url(#blueGrad)" stroke-width="3" />
+    
+    <path d="M128 68 C154 68, 174 70, 176 76 V102" fill="none" stroke="url(#redGrad)" stroke-width="4" stroke-linecap="round" />
+    <circle cx="176" cy="103" r="4" fill="url(#redGrad)" stroke="#080e28" stroke-width="2.5" />
+    <path d="M172 106 L169 122 H183 L180 106 Z" fill="url(#redGrad)" stroke="#080e28" stroke-width="3" />
+  </g>
+
+  
+  <g stroke="#080e28" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">
+    
+    <path d="M42 184 L60 132 H112 C121 132, 126 138, 128 144 C130 138, 135 132, 144 132 H196 L214 184 H144 C136 184, 132 188, 128 192 C124 188, 120 184, 112 184 Z" fill="url(#redGrad)" />
+
+    
+    <path d="M52 178 L66 134 C88 134, 112 138, 128 148 V186 C112 176, 82 174, 52 178 Z" fill="#cbd5e1" stroke="#1d3fd6" stroke-width="3" />
+    <path d="M62 170 L78 122 C96 124, 114 128, 128 138 V182 C114 172, 92 168, 62 170 Z" fill="url(#pageGrad)" stroke="#1d3fd6" stroke-width="3.5" />
+
+    
+    <path d="M204 178 L190 134 C168 134, 144 138, 128 148 V186 C144 176, 174 174, 204 178 Z" fill="#cbd5e1" stroke="#1d3fd6" stroke-width="3" />
+    <path d="M194 170 L178 122 C160 124, 142 128, 128 138 V182 C142 172, 164 168, 194 170 Z" fill="url(#pageGrad)" stroke="#1d3fd6" stroke-width="3.5" />
+
+    
+    <path d="M142 126 C148 126, 154 128, 158 133 L166 164 L154 157 L146 167 L138 134 C137 129, 139 126, 142 126 Z" fill="url(#redGrad)" stroke="#1e3a8a" stroke-width="2.5" />
+  </g>
+</svg>

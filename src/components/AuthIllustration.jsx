@@ -1,7 +1,7 @@
 export function AuthIllustration() {
   return (
     <svg
-      className="auth-illus"
+      className="w-full max-w-[280px] lg:max-w-[390px] h-auto my-1 mx-auto block"
       viewBox="0 0 420 300"
       fill="none"
       xmlns="http://www.w3.org/2000/svg"

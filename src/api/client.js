@@ -13,6 +13,23 @@ const API_BASE_URL = (
   import.meta.env.VITE_API_BASE_URL || "http://localhost:5000"
 ).replace(/\/+$/, "");
 
+export const SESSION_FLAG_KEY = "hasSession";
+
+const hasSession = () => {
+  try {
+    return localStorage.getItem(SESSION_FLAG_KEY) === "1";
+  } catch {
+    return false;
+  }
+};
+
+const clearSession = () => {
+  try {
+    localStorage.removeItem(SESSION_FLAG_KEY);
+  } catch { }
+  window.dispatchEvent(new Event("auth:expired"));
+};
+
 export const api = axios.create({
   baseURL: API_BASE_URL,
   withCredentials: true,
@@ -28,7 +45,7 @@ const refreshAccessToken = async () => {
   if (!refreshPromise) {
     refreshPromise = axios
       .post(
-        `${API_BASE_URL}/api/refresh-token`,
+        `${API_BASE_URL}${REFRESH_TOKEN_ENDPOINT}`,
         {},
         { withCredentials: true }
       )
@@ -52,7 +69,9 @@ api.interceptors.response.use(
       error.response?.status === 401 &&
       originalRequest &&
       !originalRequest._retry &&
+      hasSession() &&
       !originalRequest.url?.includes(LOGIN_ENDPOINT) &&
+      !originalRequest.url?.includes(REGISTER_ENDPOINT) &&
       !originalRequest.url?.includes(REFRESH_TOKEN_ENDPOINT) &&
       !originalRequest.url?.includes(LOGOUT_ENDPOINT)
     ) {
@@ -63,6 +82,8 @@ api.interceptors.response.use(
       if (refreshed) {
         return api(originalRequest);
       }
+
+      clearSession();
     }
 
     return Promise.reject(error);

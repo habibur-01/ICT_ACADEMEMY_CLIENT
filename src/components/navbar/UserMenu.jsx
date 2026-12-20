@@ -41,7 +41,7 @@ export function UserMenu({ user, badgeCount, onLogout }) {
     .join("");
 
   const dashboardPath =
-    user?.role === "admin" ? "/admin" : "/dashboard";
+    user?.role === "admin" ? "/admin" : "/student";
 
   const menuItem =
     "flex w-full items-center gap-3 rounded-lg px-3 py-2.5 !text-sm !font-medium !text-slate-200 transition-colors hover:!bg-white/10 hover:!text-white";

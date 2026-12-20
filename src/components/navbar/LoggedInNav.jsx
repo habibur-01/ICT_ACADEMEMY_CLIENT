@@ -1,9 +1,10 @@
-
 import { useState, useRef, useEffect } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useMyCourses } from "../../hooks/useCourses";
 import { Sun, Moon } from "../Icons";
 import { UserMenu } from "./UserMenu";
+import logo from "/logo.png";
+import { BrandLogo } from "../BrandLogo";
 
 export function LoggedInNav({ user, dk, tog, onLogout }) {
   const { pathname } = useLocation();
@@ -38,7 +39,9 @@ export function LoggedInNav({ user, dk, tog, onLogout }) {
   const handleSearch = (e) => {
     e.preventDefault();
     setSearchOpen(false);
-    navigate(`/courses${query.trim() ? `?search=${encodeURIComponent(query.trim())}` : ""}`);
+    navigate(
+      `/courses${query.trim() ? `?search=${encodeURIComponent(query.trim())}` : ""}`,
+    );
   };
 
   const learningPath = user.role === "admin" ? "/admin" : "/dashboard";
@@ -47,10 +50,9 @@ export function LoggedInNav({ user, dk, tog, onLogout }) {
   const resultsCount = mine?.results?.length || 0;
 
   const linkCls = (active) =>
-    `whitespace-nowrap text-[14px] transition-colors duration-200 ${
-      active
-        ? "font-bold text-white"
-        : "font-medium text-slate-300 hover:text-white"
+    `whitespace-nowrap text-[14px] transition-colors duration-200 ${active
+      ? "font-bold text-white"
+      : "font-medium text-slate-300 hover:text-white"
     }`;
 
   const iconBtn =
@@ -62,13 +64,9 @@ export function LoggedInNav({ user, dk, tog, onLogout }) {
   return (
     <header className="sticky top-0 z-50 border-b border-white/10 bg-[#0d1230] text-white shadow-lg shadow-slate-950/10">
       <div className="mx-auto grid h-[66px] max-w-[1160px] grid-cols-[1fr_auto_1fr] items-center gap-4 px-4 sm:px-[18px]">
-
         {/* Brand */}
-        <Link
-          to="/"
-          className="shrink-0 select-none text-[21px] font-extrabold tracking-tight text-white"
-        >
-          ICT<span className="text-[#ff5a55]">Academy</span>
+        <Link to="/" className="whitespace-nowrap shrink-0">
+          <BrandLogo tone="dark" />
         </Link>
 
         {/* Navigation */}
@@ -76,10 +74,7 @@ export function LoggedInNav({ user, dk, tog, onLogout }) {
           className="hidden items-center gap-6 lg:flex"
           aria-label="Primary navigation"
         >
-          <Link
-            className={linkCls(pathname === "/")}
-            to="/"
-          >
+          <Link className={linkCls(pathname === "/")} to="/">
             Home
           </Link>
 
@@ -88,13 +83,12 @@ export function LoggedInNav({ user, dk, tog, onLogout }) {
             <button
               type="button"
               className={`inline-flex items-center gap-1 bg-transparent p-1 ${linkCls(
-                pathname === "/courses" || pathname.startsWith("/course/")
+                pathname === "/courses" || pathname.startsWith("/course/"),
               )}`}
               onClick={() => setCoursesOpen((v) => !v)}
               aria-expanded={coursesOpen}
             >
               Courses
-
               <svg
                 width="14"
                 height="14"
@@ -104,9 +98,8 @@ export function LoggedInNav({ user, dk, tog, onLogout }) {
                 strokeWidth="2.2"
                 strokeLinecap="round"
                 strokeLinejoin="round"
-                className={`transition-transform duration-200 ${
-                  coursesOpen ? "rotate-180" : ""
-                }`}
+                className={`transition-transform duration-200 ${coursesOpen ? "rotate-180" : ""
+                  }`}
               >
                 <path d="m6 9 6 6 6-6" />
               </svg>
@@ -140,10 +133,7 @@ export function LoggedInNav({ user, dk, tog, onLogout }) {
             Tests
           </Link>
 
-          <Link
-            className={linkCls(pathname === "/course-fees")}
-            to="/courses"
-          >
+          <Link className={linkCls(pathname === "/course-fees")} to="/courses">
             Course Fees
           </Link>
 
@@ -152,9 +142,7 @@ export function LoggedInNav({ user, dk, tog, onLogout }) {
             to={learningPath}
             className="inline-flex shrink-0 items-center gap-2.5 rounded-full border border-[#ff5a55]/70 bg-[#ff5a55]/10 py-1 pl-4 pr-1.5 text-sm font-semibold text-white transition-all hover:border-[#ff5a55] hover:bg-[#ff5a55]/20"
           >
-            <span>
-              {user.role === "admin" ? "Admin Panel" : "My Learning"}
-            </span>
+            <span>{user.role === "admin" ? "Admin Panel" : "My Learning"}</span>
 
             <span className="grid h-7 w-7 place-items-center rounded-full bg-[#ff514b] text-white">
               <svg
@@ -175,13 +163,9 @@ export function LoggedInNav({ user, dk, tog, onLogout }) {
 
         {/* Right Side Actions */}
         <div className="ml-auto flex shrink-0 items-center gap-2 sm:gap-2.5">
-
           {/* Search */}
           {searchOpen ? (
-            <form
-              onSubmit={handleSearch}
-              className="flex items-center"
-            >
+            <form onSubmit={handleSearch} className="flex items-center">
               <input
                 autoFocus
                 className="w-32 rounded-full border border-white/15 bg-white/10 px-3 py-2 text-sm text-white outline-none placeholder:text-slate-400 focus:border-indigo-400 sm:w-40"
@@ -214,6 +198,16 @@ export function LoggedInNav({ user, dk, tog, onLogout }) {
               </svg>
             </button>
           )}
+          {/* Theme Toggle */}
+          <button
+            type="button"
+            className={iconBtn}
+            onClick={tog}
+            aria-label="Toggle theme"
+            title={dk ? "Light mode" : "Dark mode"}
+          >
+            {dk ? <Sun /> : <Moon />}
+          </button>
 
           {/* Enrolled Courses */}
           <button
@@ -252,16 +246,7 @@ export function LoggedInNav({ user, dk, tog, onLogout }) {
             />
           </div>
 
-          {/* Theme Toggle */}
-          <button
-            type="button"
-            className={iconBtn}
-            onClick={tog}
-            aria-label="Toggle theme"
-            title={dk ? "Light mode" : "Dark mode"}
-          >
-            {dk ? <Sun /> : <Moon />}
-          </button>
+
         </div>
       </div>
 
@@ -275,7 +260,10 @@ export function LoggedInNav({ user, dk, tog, onLogout }) {
           Courses
         </Link>
 
-        <Link className={linkCls(pathname.startsWith("/exam/"))} to={learningPath}>
+        <Link
+          className={linkCls(pathname.startsWith("/exam/"))}
+          to={learningPath}
+        >
           Tests
         </Link>
 

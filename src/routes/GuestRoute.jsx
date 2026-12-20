@@ -1,5 +1,5 @@
 import { Navigate } from "react-router-dom";
-import { useAuth } from "../context/AuthContext";
+import { getDashboardPathForRole, useAuth } from "../context/AuthContext";
 
 export function GuestRoute({ children }) {
   const { user, isLoading } = useAuth();
@@ -10,10 +10,7 @@ export function GuestRoute({ children }) {
 
   if (user) {
     return (
-      <Navigate
-        to={user.role === "admin" ? "/admin" : "/dashboard"}
-        replace
-      />
+      <Navigate to={getDashboardPathForRole(user.role)} replace />
     );
   }
 

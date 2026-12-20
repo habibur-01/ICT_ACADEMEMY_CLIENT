@@ -20,7 +20,7 @@ export const userLogin = async (data) => {
     const result = await api.post(LOGIN_ENDPOINT, data);
     return result;
   } catch (error) {
-    console.error("🚀 ~ login ~ error:", error);
+    // console.error("🚀 ~ login ~ error:", error);
     throw error;
   }
 };
@@ -42,7 +42,7 @@ export const userSignup = async (data) => {
     const result = await api.post(REGISTER_ENDPOINT, data);
     return result;
   } catch (error) {
-    console.error("🚀 ~ signup ~ error:", error);
+    // console.error("🚀 ~ signup ~ error:", error);
     throw error;
   }
 };
@@ -53,7 +53,8 @@ export const userLogout = async () => {
     const result = await api.post(LOGOUT_ENDPOINT);
     return result;
   } catch (error) {
-    console.error("🚀 ~ logout ~ error:", error);
+    // console.error("🚀 ~ logout ~ error:", error);
+    throw error;
   }
 };
 
@@ -63,7 +64,7 @@ export const getCurrentUser = async () => {
     const result = await api.get(GET_ME_ENDPOINT);
     return result.data;
   } catch (error) {
-    console.error("🚀 ~ getCurrentUser ~ error:", error);
+    // console.error("🚀 ~ getCurrentUser ~ error:", error);
     throw error;
   }
 };
@@ -74,7 +75,7 @@ export const forgotPassword = async (email) => {
     const result = await api.post(FORGOT_PASSWORD_ENDPOINT, { email });
     return result;
   } catch (error) {
-    console.error("🚀 ~ forgotPassword ~ error:", error);
+    // console.error("🚀 ~ forgotPassword ~ error:", error);
     throw error;
   }
 };
@@ -84,7 +85,7 @@ export const verifyResetOtp = async (email, otp) => {
     const result = await api.post(VERIFY_RESET_OTP_ENDPOINT, { email, otp });
     return result;
   } catch (error) {
-    console.error("🚀 ~ verifyOtp ~ error:", error);
+    // console.error("🚀 ~ verifyOtp ~ error:", error);
     throw error;
   }
 };
@@ -95,7 +96,7 @@ export const resetPassword = async (email, newPassword) => {
     const result = await api.post(RESET_PASSWORD_ENDPOINT, { email, newPassword });
     return result;
   } catch (error) {
-    console.error("🚀 ~ resetPassword ~ error:", error);
+    // console.error("🚀 ~ resetPassword ~ error:", error);
     throw error;
   }
 };
@@ -106,7 +107,7 @@ export const verifyEmail = async (token) => {
     const result = await api.post(VERIFY_EMAIL_ENDPOINT, { token });
     return result;
   } catch (error) {
-    console.error("🚀 ~ verifyEmail ~ error:", error);
+    // console.error("🚀 ~ verifyEmail ~ error:", error);
     throw error;
   }
 };
@@ -117,7 +118,7 @@ export const resendVerificationEmail = async (email) => {
     const result = await api.post(RESEND_VERIFICATION_ENDPOINT, { email });
     return result;
   } catch (error) {
-    console.error("🚀 ~ resendVerificationEmail ~ error:", error);
+    // console.error("🚀 ~ resendVerificationEmail ~ error:", error);
     throw error;
   }
 };
@@ -131,7 +132,7 @@ export const changePassword = async (currentPassword, newPassword) => {
     });
     return result;
   } catch (error) {
-    console.error("🚀 ~ changePassword ~ error:", error);
+    // console.error("🚀 ~ changePassword ~ error:", error);
     throw error;
   }
 };
@@ -142,7 +143,7 @@ export const updateProfile = async (data) => {
     const result = await api.patch(UPDATE_PROFILE_ENDPOINT, data);
     return result;
   } catch (error) {
-    console.error("🚀 ~ updateProfile ~ error:", error);
+    // console.error("🚀 ~ updateProfile ~ error:", error);
     throw error;
   }
 };
@@ -153,7 +154,7 @@ export const updateAvatar = async (avatar) => {
     const result = await api.patch(UPDATE_AVATAR_ENDPOINT, { avatar });
     return result;
   } catch (error) {
-    console.error("🚀 ~ updateAvatar ~ error:", error);
+    // console.error("🚀 ~ updateAvatar ~ error:", error);
     throw error;
   }
 };

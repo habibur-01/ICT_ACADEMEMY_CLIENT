@@ -1,8 +1,7 @@
 import { Formik } from "formik";
 import { Link, useNavigate } from "react-router-dom";
 import { useMutation } from "@tanstack/react-query";
-
-import { useAuth } from "../../context/AuthContext";
+import { getDashboardPathForRole, useAuth } from "../../context/AuthContext";
 import { loginSchema } from "../../utils/validation";
 import { successToast, errorToast } from "../../utils/alert";
 import { useState } from "react";
@@ -14,57 +13,30 @@ export default function LoginForm() {
   const [serverErr, setServerErr] = useState("");
   const [showPw, setShowPw] = useState(false);
   const [isVerifying, setIsVerifying] = useState(false);
-  const { login, user } = useAuth();
-  console.log("🚀 ~ LoginForm ~ user:", user)
+  const { login } = useAuth();
 
   const mutation = useMutation({
     mutationFn: (values) => userLogin(values),
-
     onSuccess: (data) => {
       const res = data.data;
-
-
       login(res);
-
       successToast(res.message || "Login successful");
-
-      navigate(res.user.role === "admin" ? "/admin" : "/dashboard", {
+      navigate(getDashboardPathForRole(res.user?.role), {
         replace: true,
       });
     },
-
     onError: (error) => {
       const response = error.response?.data;
-
-      console.log("Login error:", response);
-
       const message =
         response?.message || error.message || "Something went wrong";
-
       setServerErr(message);
-
       if (response?.isVerified === false) {
         setIsVerifying(true);
         errorToast(message);
         return;
       }
-
       setIsVerifying(false);
       errorToast(message);
-    },
-  });
-
-  const resendMutation = useMutation({
-    mutationFn: () => resendVerificationEmail(values.email),
-
-    onSuccess: (data) => {
-      successToast(data.message || "Verification email sent successfully.");
-    },
-
-    onError: (error) => {
-      errorToast(
-        error.response?.data?.message || "Failed to resend verification email.",
-      );
     },
   });
 
@@ -86,136 +58,192 @@ export default function LoginForm() {
         handleBlur,
         setFieldValue,
         handleSubmit,
-      }) => (
-        <form className="auth-form" onSubmit={handleSubmit} noValidate>
-          <div className="auth-tabs" role="tablist">
-            <Link to="/login" className="on">
-              Login
-            </Link>
+      }) => {
+        const resendEmail = () =>
+          resendVerificationEmail(values.email)
+            .then((data) =>
+              successToast(
+                data.message || "Verification email sent successfully.",
+              ),
+            )
+            .catch((error) =>
+              errorToast(
+                error.response?.data?.message ||
+                "Failed to resend verification email.",
+              ),
+            );
 
-            <Link to="/register">Register</Link>
-          </div>
-
-          <div className="auth-head">
-            <h2>Welcome back</h2>
-            <p className="mu">
-              আপনার ড্যাশবোর্ড ও এনরোল করা কোর্সে প্রবেশ করুন
-            </p>
-          </div>
-          <div className="auth-field">
-            <label htmlFor="auth-email">Email address</label>
-
+        return (
+          <form
+            className="px-5 py-6 sm:px-[34px] sm:py-9 flex flex-col justify-center"
+            onSubmit={handleSubmit}
+            noValidate
+          >
             <div
-              className={
-                "auth-input" + (touched.email && errors.email ? " has-err" : "")
-              }
+              className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-[var(--bg)] border border-[var(--bd)] mb-[22px]"
+              role="tablist"
             >
-              <Mail className="auth-icon" size={16} />
-              <input
-                id="auth-email"
-                name="email"
-                type="email"
-                autoComplete="email"
-                placeholder="you@example.com"
-                value={values.email}
-                onChange={(ev) => {
-                  if (serverErr) setServerErr("");
-                  handleChange(ev);
-                }}
-                onBlur={handleBlur}
-              />
-            </div>
-
-            {touched.email && errors.email && (
-              <span className="field-err">{errors.email}</span>
-            )}
-          </div>
-
-          <div className="auth-field">
-            <label htmlFor="auth-pw">Password</label>
-
-            <div
-              className={
-                "auth-input" +
-                (touched.password && errors.password ? " has-err" : "")
-              }
-            >
-              <Lock className="auth-icon" size={16} />
-              <input
-                id="auth-pw"
-                name="password"
-                type={showPw ? "text" : "password"}
-                autoComplete="current-password"
-                placeholder="Enter your password"
-                value={values.password}
-                onChange={(ev) => {
-                  if (serverErr) setServerErr("");
-                  handleChange(ev);
-                }}
-                onBlur={handleBlur}
-              />
-
-              <button
-                type="button"
-                className="auth-eye"
-                onClick={() => setShowPw((v) => !v)}
+              <Link
+                to="/login"
+                className="text-center py-2 px-3 rounded-[9px] text-sm font-semibold bg-[var(--cd)] text-[var(--tx)] shadow-[0_2px_8px_rgba(11,16,48,0.08)] transition-all"
               >
-                {showPw ? "Hide" : "Show"}
-              </button>
+                Login
+              </Link>
+              <Link
+                to="/register"
+                className="text-center py-2 px-3 rounded-[9px] text-sm font-semibold text-[var(--mu)] transition-all"
+              >
+                Register
+              </Link>
             </div>
 
-            {touched.password && errors.password && (
-              <span className="field-err">{errors.password}</span>
-            )}
-          </div>
+            <div>
+              <h2 className="m-0 mb-1 text-[26px] font-bold leading-tight">
+                Welcome back
+              </h2>
+              <p className="m-0 mb-5 text-sm text-[var(--mu)]">
+                আপনার ড্যাশবোর্ড ও এনরোল করা কোর্সে প্রবেশ করুন
+              </p>
+            </div>
 
-          <div className="flex items-center justify-between gap-3 mb-5 text-sm">
-            <label className="flex items-center gap-2 cursor-pointer text-gray-600">
-              <input
-                type="checkbox"
-                checked={values.rememberMe}
-                onChange={(e) => setFieldValue("rememberMe", e.target.checked)}
-                className="h-3 w-3 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500 text-sm"
-              />
-
-              <span>Remember me</span>
-            </label>
-
-            <Link
-              to="/forgot-password"
-              className="font-medium text-indigo-600 hover:text-indigo-700 transition-colors"
-            >
-              Forgot password?
-            </Link>
-          </div>
-          {serverErr && (
-            <div className="auth-err flex items-center gap-2" role="alert">
-              {serverErr}{" "}
-              {isVerifying && (
-                <button
-                  type="button"
-                  onClick={() => resendMutation.mutate()}
-                  disabled={resendMutation.isPending}
-                  className="font-medium text-indigo-600 hover:text-indigo-700 transition-colors disabled:opacity-50"
-                >
-                  {resendMutation.isPending ? "Sending..." : "Resend Email"}
-                </button>
+            <div className="mb-3.5">
+              <label
+                htmlFor="auth-email"
+                className="block text-[13px] font-semibold text-[var(--tx)] mb-1.5"
+              >
+                Email address
+              </label>
+              <div
+                className={`flex items-center gap-2.5 px-3 rounded-[11px] border bg-[var(--bg)] text-[var(--mu)] transition-all focus-within:border-[var(--ac)] focus-within:shadow-[0_0_0_3px_rgba(29,63,214,0.14)] focus-within:text-[var(--ac)] ${touched.email && errors.email
+                    ? "border-[var(--pr)]"
+                    : "border-[var(--bd)]"
+                  }`}
+              >
+                <Mail size={16} />
+                <input
+                  id="auth-email"
+                  name="email"
+                  type="email"
+                  autoComplete="email"
+                  placeholder="you@example.com"
+                  className="w-full border-0 bg-transparent text-[var(--tx)] font-inherit text-[15px] py-[11px] outline-none placeholder:text-[var(--mu)] placeholder:opacity-75"
+                  value={values.email}
+                  onChange={(ev) => {
+                    if (serverErr) setServerErr("");
+                    handleChange(ev);
+                  }}
+                  onBlur={handleBlur}
+                />
+              </div>
+              {touched.email && errors.email && (
+                <span className="block mt-[5px] text-[12.5px] font-medium text-[var(--pr)]">
+                  {errors.email}
+                </span>
               )}
             </div>
-          )}
-          <button
-            type="submit"
-            disabled={mutation.isPending}
-            className="auth-btn"
-          >
-            {mutation.isPending ? "Signing in..." : "Sign In"}
-          </button>
 
-          <p className="auth-foot">
-            New to ICT Academy? <Link to="/register">Create an account</Link>
-          </p>
-        </form>
-      )}
+            <div className="mb-3.5">
+              <label
+                htmlFor="auth-pw"
+                className="block text-[13px] font-semibold text-[var(--tx)] mb-1.5"
+              >
+                Password
+              </label>
+              <div
+                className={`flex items-center gap-2.5 px-3 rounded-[11px] border bg-[var(--bg)] text-[var(--mu)] transition-all focus-within:border-[var(--ac)] focus-within:shadow-[0_0_0_3px_rgba(29,63,214,0.14)] focus-within:text-[var(--ac)] ${touched.password && errors.password
+                    ? "border-[var(--pr)]"
+                    : "border-[var(--bd)]"
+                  }`}
+              >
+                <Lock size={16} />
+                <input
+                  id="auth-pw"
+                  name="password"
+                  type={showPw ? "text" : "password"}
+                  autoComplete="current-password"
+                  placeholder="Enter your password"
+                  className="w-full border-0 bg-transparent text-[var(--tx)] font-inherit text-[15px] py-[11px] outline-none placeholder:text-[var(--mu)] placeholder:opacity-75"
+                  value={values.password}
+                  onChange={(ev) => {
+                    if (serverErr) setServerErr("");
+                    handleChange(ev);
+                  }}
+                  onBlur={handleBlur}
+                />
+                <button
+                  type="button"
+                  className="bg-transparent border-0 text-[var(--mu)] hover:text-[var(--tx)] p-1 grid place-items-center cursor-pointer rounded-md text-xs font-medium"
+                  onClick={() => setShowPw((v) => !v)}
+                >
+                  {showPw ? "Hide" : "Show"}
+                </button>
+              </div>
+              {touched.password && errors.password && (
+                <span className="block mt-[5px] text-[12.5px] font-medium text-[var(--pr)]">
+                  {errors.password}
+                </span>
+              )}
+            </div>
+
+            <div className="flex items-center justify-between gap-3 mb-5 text-sm">
+              <label className="flex items-center gap-2 cursor-pointer text-gray-600">
+                <input
+                  type="checkbox"
+                  checked={values.rememberMe}
+                  onChange={(e) =>
+                    setFieldValue("rememberMe", e.target.checked)
+                  }
+                  className="h-3 w-3 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500 text-sm"
+                />
+                <span>Remember me</span>
+              </label>
+
+              <Link
+                to="/forgot-password"
+                className="font-medium text-indigo-600 hover:text-indigo-700 transition-colors"
+              >
+                Forgot password?
+              </Link>
+            </div>
+
+            {serverErr && (
+              <div
+                className="flex items-center gap-2 px-3 py-2.5 mt-1 mb-3.5 rounded-[10px] bg-[rgba(229,50,45,0.1)] border border-[rgba(229,50,45,0.28)] text-[var(--pr)] text-[13.5px] font-medium"
+                role="alert"
+              >
+                <span>{serverErr}</span>
+                {isVerifying && (
+                  <button
+                    type="button"
+                    onClick={resendEmail}
+                    className="font-medium text-indigo-600 hover:text-indigo-700 transition-colors ml-auto cursor-pointer bg-transparent border-0"
+                  >
+                    Resend Email
+                  </button>
+                )}
+              </div>
+            )}
+
+            <button
+              type="submit"
+              disabled={mutation.isPending}
+              className="w-full mt-1.5 py-3 px-[18px] border-0 rounded-[11px] bg-[linear-gradient(135deg,var(--pr),#c8231e)] text-white font-semibold text-[15px] cursor-pointer shadow-[0_8px_20px_rgba(229,50,45,0.25)] hover:enabled:-translate-y-[1px] hover:enabled:shadow-[0_10px_24px_rgba(229,50,45,0.32)] disabled:opacity-65 disabled:cursor-not-allowed transition-all"
+            >
+              {mutation.isPending ? "Signing in..." : "Sign In"}
+            </button>
+
+            <p className="mt-[18px] mb-0 text-center text-sm text-[var(--mu)]">
+              New to ICT Academy?{" "}
+              <Link
+                className="text-[var(--ac)] font-semibold hover:underline"
+                to="/register"
+              >
+                Create an account
+              </Link>
+            </p>
+          </form>
+        );
+      }}
     </Formik>
   );
 }

@@ -40,26 +40,32 @@ export function AuthForm({ reg = false }) {
   });
 
   return (
-    <div className="auth-wrap">
-      <div className="auth-card">
-        <div className="auth-visual">
-          <div className="auth-badge">
-            <span className="auth-dot" />
+    <div className="min-h-[calc(100vh-60px)] flex items-start lg:items-center justify-center px-3.5 pt-[18px] pb-8 lg:px-[18px] lg:pt-8 lg:pb-12 bg-[radial-gradient(circle_at_15%_15%,rgba(29,63,214,0.08),transparent_45%),radial-gradient(circle_at_85%_85%,rgba(229,50,45,0.07),transparent_45%),var(--bg)]">
+      <div className="w-full max-w-[980px] grid grid-cols-1 lg:grid-cols-[1.08fr_1fr] bg-[var(--cd)] border border-[var(--bd)] rounded-[22px] overflow-hidden shadow-[0_22px_60px_rgba(11,16,48,0.12)] dark:shadow-[0_24px_64px_rgba(0,0,0,0.45)]">
+        <div className="bg-[radial-gradient(circle_at_75%_18%,#3a3fd8_0%,#151c48_54%,#0b1030_100%)] text-white px-5 py-[22px] lg:px-8 lg:py-[34px] flex flex-col justify-between gap-3.5">
+          <div className="inline-flex items-center gap-2 self-start px-3 py-[5px] rounded-full text-xs font-bold tracking-[0.3px] bg-white/12 border border-white/22">
+            <span className="w-2 h-2 rounded-full bg-[#34d399] shadow-[0_0_0_3px_rgba(52,211,153,0.25)]" />
             ICT Academy LMS
           </div>
-          <h3>
+          <h3 className="m-0 text-xl lg:text-[25px] leading-[1.28] font-bold">
             {reg
               ? "স্মার্ট আইসিটি লার্নিং জার্নি শুরু করুন"
               : "আপনার ডিজিটাল ক্লাসরুমে স্বাগতম"}
           </h3>
-          <p className="auth-sub">
+          <p className="m-0 text-sm text-white/80 leading-[1.55]">
             SSC, HSC ও Admission ICT এর লাইভ ক্লাস, রেকর্ডেড লেকচার, আনলিমিটেড MCQ এবং ২৪/৭ মেন্টর সাপোর্ট।
           </p>
           <AuthIllustration />
-          <div className="auth-points">
-            <span>🎥 লাইভ ও রেকর্ডেড ক্লাস</span>
-            <span>📝 চ্যাপ্টারভিত্তিক MCQ</span>
-            <span>🎓 সার্টিফিকেট ও লিডারবোর্ড</span>
+          <div className="flex flex-wrap gap-2">
+            <span className="text-xs px-2.5 py-[5px] rounded-full bg-white/10 border border-white/16 text-white/92">
+              🎥 লাইভ ও রেকর্ডেড ক্লাস
+            </span>
+            <span className="text-xs px-2.5 py-[5px] rounded-full bg-white/10 border border-white/16 text-white/92">
+              📝 চ্যাপ্টারভিত্তিক MCQ
+            </span>
+            <span className="text-xs px-2.5 py-[5px] rounded-full bg-white/10 border border-white/16 text-white/92">
+              🎓 সার্টিফিকেট ও লিডারবোর্ড
+            </span>
           </div>
         </div>
 
@@ -78,13 +84,25 @@ export function AuthForm({ reg = false }) {
           }}
         >
           {({ errors, touched, handleSubmit, handleChange, handleBlur, values }) => (
-            <form className="auth-form" onSubmit={handleSubmit} noValidate>
-              <div className="auth-tabs" role="tablist" aria-label="Authentication mode">
+            <form
+              className="px-5 pt-6 pb-7 lg:px-[34px] lg:py-9 flex flex-col justify-center"
+              onSubmit={handleSubmit}
+              noValidate
+            >
+              <div
+                className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-[var(--bg)] border border-[var(--bd)] mb-[22px]"
+                role="tablist"
+                aria-label="Authentication mode"
+              >
                 <Link
                   to="/login"
                   role="tab"
                   aria-selected={!reg}
-                  className={!reg ? "on" : ""}
+                  className={`text-center py-2 px-3 rounded-[9px] text-sm font-semibold transition-all ${
+                    !reg
+                      ? "bg-[var(--cd)] text-[var(--tx)] shadow-[0_2px_8px_rgba(11,16,48,0.08)]"
+                      : "text-[var(--mu)]"
+                  }`}
                 >
                   Login
                 </Link>
@@ -92,15 +110,21 @@ export function AuthForm({ reg = false }) {
                   to="/register"
                   role="tab"
                   aria-selected={!!reg}
-                  className={reg ? "on" : ""}
+                  className={`text-center py-2 px-3 rounded-[9px] text-sm font-semibold transition-all ${
+                    reg
+                      ? "bg-[var(--cd)] text-[var(--tx)] shadow-[0_2px_8px_rgba(11,16,48,0.08)]"
+                      : "text-[var(--mu)]"
+                  }`}
                 >
                   Register
                 </Link>
               </div>
 
-              <div className="auth-head">
-                <h2>{reg ? "Create student account" : "Welcome back"}</h2>
-                <p className="mu">
+              <div>
+                <h2 className="m-0 mb-1 text-[26px] font-bold leading-tight">
+                  {reg ? "Create student account" : "Welcome back"}
+                </h2>
+                <p className="m-0 mb-5 text-sm text-[var(--mu)]">
                   {reg
                     ? "ফ্রি অ্যাকাউন্ট খুলে কোর্স ও ফ্রি ক্লাসে যুক্ত হন"
                     : "আপনার ড্যাশবোর্ড ও এনরোল করা কোর্সে প্রবেশ করুন"}
@@ -108,13 +132,19 @@ export function AuthForm({ reg = false }) {
               </div>
 
               {reg && (
-                <div className="auth-field">
-                  <label htmlFor="auth-name">Full name</label>
+                <div className="mb-3.5">
+                  <label
+                    htmlFor="auth-name"
+                    className="block text-[13px] font-semibold text-[var(--tx)] mb-1.5"
+                  >
+                    Full name
+                  </label>
                   <div
-                    className={
-                      "auth-input" +
-                      (touched.name && errors.name ? " has-err" : "")
-                    }
+                    className={`flex items-center gap-2.5 px-3 rounded-[11px] border bg-[var(--bg)] text-[var(--mu)] transition-all focus-within:border-[var(--ac)] focus-within:shadow-[0_0_0_3px_rgba(29,63,214,0.14)] focus-within:text-[var(--ac)] ${
+                      touched.name && errors.name
+                        ? "border-[var(--pr)]"
+                        : "border-[var(--bd)]"
+                    }`}
                   >
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                       <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
@@ -125,6 +155,7 @@ export function AuthForm({ reg = false }) {
                       name="name"
                       autoComplete="name"
                       placeholder="আপনার পুরো নাম"
+                      className="w-full border-0 bg-transparent text-[var(--tx)] font-inherit text-[15px] py-[11px] outline-none placeholder:text-[var(--mu)] placeholder:opacity-75"
                       value={values.name || ""}
                       onChange={(ev) => {
                         if (serverErr) setServerErr("");
@@ -134,18 +165,26 @@ export function AuthForm({ reg = false }) {
                     />
                   </div>
                   {touched.name && errors.name && (
-                    <span className="field-err">{errors.name}</span>
+                    <span className="block mt-[5px] text-[12.5px] font-medium text-[var(--pr)]">
+                      {errors.name}
+                    </span>
                   )}
                 </div>
               )}
 
-              <div className="auth-field">
-                <label htmlFor="auth-email">Email address</label>
+              <div className="mb-3.5">
+                <label
+                  htmlFor="auth-email"
+                  className="block text-[13px] font-semibold text-[var(--tx)] mb-1.5"
+                >
+                  Email address
+                </label>
                 <div
-                  className={
-                    "auth-input" +
-                    (touched.email && errors.email ? " has-err" : "")
-                  }
+                  className={`flex items-center gap-2.5 px-3 rounded-[11px] border bg-[var(--bg)] text-[var(--mu)] transition-all focus-within:border-[var(--ac)] focus-within:shadow-[0_0_0_3px_rgba(29,63,214,0.14)] focus-within:text-[var(--ac)] ${
+                    touched.email && errors.email
+                      ? "border-[var(--pr)]"
+                      : "border-[var(--bd)]"
+                  }`}
                 >
                   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                     <rect x="2" y="4" width="20" height="16" rx="2" />
@@ -157,6 +196,7 @@ export function AuthForm({ reg = false }) {
                     type="email"
                     autoComplete="email"
                     placeholder="you@example.com"
+                    className="w-full border-0 bg-transparent text-[var(--tx)] font-inherit text-[15px] py-[11px] outline-none placeholder:text-[var(--mu)] placeholder:opacity-75"
                     value={values.email}
                     onChange={(ev) => {
                       if (serverErr) setServerErr("");
@@ -166,17 +206,25 @@ export function AuthForm({ reg = false }) {
                   />
                 </div>
                 {touched.email && errors.email && (
-                  <span className="field-err">{errors.email}</span>
+                  <span className="block mt-[5px] text-[12.5px] font-medium text-[var(--pr)]">
+                    {errors.email}
+                  </span>
                 )}
               </div>
 
-              <div className="auth-field">
-                <label htmlFor="auth-pw">Password</label>
+              <div className="mb-3.5">
+                <label
+                  htmlFor="auth-pw"
+                  className="block text-[13px] font-semibold text-[var(--tx)] mb-1.5"
+                >
+                  Password
+                </label>
                 <div
-                  className={
-                    "auth-input" +
-                    (touched.password && errors.password ? " has-err" : "")
-                  }
+                  className={`flex items-center gap-2.5 px-3 rounded-[11px] border bg-[var(--bg)] text-[var(--mu)] transition-all focus-within:border-[var(--ac)] focus-within:shadow-[0_0_0_3px_rgba(29,63,214,0.14)] focus-within:text-[var(--ac)] ${
+                    touched.password && errors.password
+                      ? "border-[var(--pr)]"
+                      : "border-[var(--bd)]"
+                  }`}
                 >
                   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                     <rect x="3" y="11" width="18" height="11" rx="2" />
@@ -188,6 +236,7 @@ export function AuthForm({ reg = false }) {
                     type={showPw ? "text" : "password"}
                     autoComplete={reg ? "new-password" : "current-password"}
                     placeholder={reg ? "Create a strong password" : "Enter your password"}
+                    className="w-full border-0 bg-transparent text-[var(--tx)] font-inherit text-[15px] py-[11px] outline-none placeholder:text-[var(--mu)] placeholder:opacity-75"
                     value={values.password}
                     onChange={(ev) => {
                       if (serverErr) setServerErr("");
@@ -197,7 +246,7 @@ export function AuthForm({ reg = false }) {
                   />
                   <button
                     type="button"
-                    className="auth-eye"
+                    className="bg-transparent border-0 text-[var(--mu)] hover:text-[var(--tx)] p-1 grid place-items-center cursor-pointer rounded-md"
                     onClick={() => setShowPw((v) => !v)}
                     aria-label={showPw ? "Hide password" : "Show password"}
                     title={showPw ? "Hide password" : "Show password"}
@@ -217,16 +266,28 @@ export function AuthForm({ reg = false }) {
                   </button>
                 </div>
                 {touched.password && errors.password && (
-                  <span className="field-err">{errors.password}</span>
+                  <span className="block mt-[5px] text-[12.5px] font-medium text-[var(--pr)]">
+                    {errors.password}
+                  </span>
                 )}
               </div>
 
               {!reg && (
-                <p className="auth-foot"><Link to="/forgot-password">Forgot password?</Link> · <Link to="/verify-email">Verify email</Link></p>
+                <p className="mt-2 mb-0 text-center text-sm text-[var(--mu)]">
+                  <Link
+                    className="text-[var(--ac)] font-semibold hover:underline"
+                    to="/forgot-password"
+                  >
+                    Forgot password?
+                  </Link>
+                </p>
               )}
 
               {serverErr && (
-                <div className="auth-err" role="alert">
+                <div
+                  className="flex items-center gap-2 px-3 py-2.5 mt-1 mb-3.5 rounded-[10px] bg-[rgba(229,50,45,0.1)] border border-[rgba(229,50,45,0.28)] text-[var(--pr)] text-[13.5px] font-medium"
+                  role="alert"
+                >
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                     <circle cx="12" cy="12" r="10" />
                     <line x1="12" y1="8" x2="12" y2="12" />
@@ -238,7 +299,7 @@ export function AuthForm({ reg = false }) {
 
               <button
                 type="submit"
-                className="auth-btn"
+                className="w-full mt-1.5 py-3 px-[18px] border-0 rounded-[11px] bg-[linear-gradient(135deg,var(--pr),#c8231e)] text-white font-semibold text-[15px] cursor-pointer shadow-[0_8px_20px_rgba(229,50,45,0.25)] hover:enabled:-translate-y-[1px] hover:enabled:shadow-[0_10px_24px_rgba(229,50,45,0.32)] disabled:opacity-65 disabled:cursor-not-allowed transition-all"
                 disabled={authMutation.isPending}
               >
                 {authMutation.isPending
@@ -250,9 +311,12 @@ export function AuthForm({ reg = false }) {
                     : "Sign In to Dashboard"}
               </button>
 
-              <p className="auth-foot">
+              <p className="mt-[18px] mb-0 text-center text-sm text-[var(--mu)]">
                 {reg ? "Already have an account? " : "New to ICT Academy? "}
-                <Link to={reg ? "/login" : "/register"}>
+                <Link
+                  className="text-[var(--ac)] font-semibold hover:underline"
+                  to={reg ? "/login" : "/register"}
+                >
                   {reg ? "Sign in" : "Create an account"}
                 </Link>
               </p>

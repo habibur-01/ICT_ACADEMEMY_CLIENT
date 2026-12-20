@@ -30,7 +30,7 @@ function LoadingCard() {
   );
 }
 
-export default function AdminExamsPage() {
+export function AdminExamsPage() {
   const [courseId, setCourseId] = useState("");
 
   const {
@@ -226,13 +226,13 @@ export default function AdminExamsPage() {
               <section className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
                 <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
                   <div className="border m-0!">
-  <h2 className="m-0! text-lg font-bold text-slate-800">
-    Exam Questions
-  </h2>
-  <p className="mt-1! text-xs text-slate-500">
-    Manage all questions for this course.
-  </p>
-</div>
+                    <h2 className="m-0! text-lg font-bold text-slate-800">
+                      Exam Questions
+                    </h2>
+                    <p className="mt-1! text-xs text-slate-500">
+                      Manage all questions for this course.
+                    </p>
+                  </div>
 
                   <span className="rounded-lg bg-indigo-50 px-3 py-1.5 text-xs font-semibold text-indigo-600">
                     {questionsLoading ? "Loading..." : `${questions.length} Questions`}
@@ -256,7 +256,7 @@ export default function AdminExamsPage() {
                       </div>
                     ))}
                   </div>
-                )  : questions.length === 0 ? (
+                ) : questions.length === 0 ? (
                   <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50/70 px-5 py-12 text-center">
                     <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-indigo-50 text-indigo-500">
                       <FileQuestion size={27} />
@@ -286,3 +286,5 @@ export default function AdminExamsPage() {
     </div>
   );
 }
+
+export default AdminExamsPage;

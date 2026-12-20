@@ -58,9 +58,12 @@ export function Testimonials() {
   return (
     <>
       <h2>শিক্ষার্থীদের মতামত</h2>
-      <p className="sub">আমাদের শিক্ষার্থীরা কী বলছে</p>
-      <div className="slw">
-        <button className="ar l" onClick={() => mv(-1)}>
+      <p className="sub text-[var(--mu)]">আমাদের শিক্ষার্থীরা কী বলছে</p>
+      <div className="slw relative px-1.5 max-w-full">
+        <button
+          className="hidden md:grid place-items-center absolute top-[40%] -left-4 w-11 h-11 rounded-full border border-[var(--bd)] bg-[var(--cd)] text-[var(--tx)] hover:bg-[var(--pr)] hover:text-white text-[26px] leading-none cursor-pointer shadow-[0_6px_18px_#0002] z-[2] p-0 transition-colors"
+          onClick={() => mv(-1)}
+        >
           ‹
         </button>
         <div
@@ -79,20 +82,32 @@ export function Testimonials() {
           }}
         >
           {TM.map(([n, c, t], i) => (
-            <div className={"c tm" + (i == a ? " act" : "")} key={n}>
-              <div className="qt">“</div>
-              <p>{t}</p>
-              <div className="who">
-                <span className="av2">{n[0]}</span>
+            <div
+              className={`bg-[var(--cd)] border border-[var(--bd)] rounded-2xl tm text-center px-[22px] py-[28px] ${
+                i == a ? "act" : ""
+              }`}
+              key={n}
+            >
+              <div className="text-[60px] leading-[0.7] text-[var(--pr)] font-serif h-[30px]">
+                “
+              </div>
+              <p className="text-base text-[var(--tx)] mt-2 mb-5">{t}</p>
+              <div className="flex items-center justify-center gap-2.5 text-left">
+                <span className="w-11 h-11 rounded-full bg-[linear-gradient(135deg,var(--ac),var(--pr))] text-white grid place-items-center font-bold">
+                  {n[0]}
+                </span>
                 <div>
-                  <b>{n}</b>
-                  <small>{c}</small>
+                  <b className="block">{n}</b>
+                  <small className="block text-[var(--mu)]">{c}</small>
                 </div>
               </div>
             </div>
           ))}
         </div>
-        <button className="ar r" onClick={() => mv(1)}>
+        <button
+          className="hidden md:grid place-items-center absolute top-[40%] -right-4 w-11 h-11 rounded-full border border-[var(--bd)] bg-[var(--cd)] text-[var(--tx)] hover:bg-[var(--pr)] hover:text-white text-[26px] leading-none cursor-pointer shadow-[0_6px_18px_#0002] z-[2] p-0 transition-colors"
+          onClick={() => mv(1)}
+        >
           ›
         </button>
       </div>
