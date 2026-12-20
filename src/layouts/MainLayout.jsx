@@ -2,6 +2,7 @@ import { Outlet, useLocation } from "react-router-dom";
 import S from "../data/content";
 import { Navbar } from "../components/navbar/Navbar";
 import { ToTop } from "../components/ToTop";
+import Footer from "../components/footer/Footer";
 
 export function MainLayout() {
   const { pathname } = useLocation();
@@ -12,17 +13,15 @@ export function MainLayout() {
     pathname.startsWith("/course/");
 
   return (
-    <div className="h-100vh flex flex-col overflow-hidden">
+    <div className="min-h-screen flex flex-col">
       <Navbar />
+
       <main className="flex-1">
         <Outlet />
       </main>
-      {showFooter && (
-        <div
-          className="mt-auto"
-          dangerouslySetInnerHTML={{ __html: S.footer }}
-        />
-      )}
+
+      <Footer />
+
       <ToTop lift={showFooter} />
     </div>
   );

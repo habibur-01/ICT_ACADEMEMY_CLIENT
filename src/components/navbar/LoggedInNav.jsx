@@ -127,13 +127,13 @@ export function LoggedInNav({ user, dk, tog, onLogout }) {
           </div>
 
           <Link
-            className={linkCls(pathname.startsWith("/exam/"))}
-            to={learningPath}
+            className={linkCls(pathname.startsWith("/tests"))}
+            to={"/tests"}
           >
             Tests
           </Link>
 
-          <Link className={linkCls(pathname === "/course-fees")} to="/courses">
+          <Link className={linkCls(pathname === "/course-fees")} to="/course-fees">
             Course Fees
           </Link>
 

@@ -1,31 +1,31 @@
 import { Routes, Route, Navigate } from "react-router-dom";
-import { HomePage } from "../pages/common/HomePage";
-import { CoursesPage } from "../pages/common/CoursesPage";
-import { CourseDetailPage } from "../pages/common/CourseDetailPage";
-import { NotFoundPage } from "../pages/common/NotFoundPage";
-import { ForgotPasswordPage } from "../pages/auth/ForgotPasswordPage";
-import { VerifyEmailPage } from "../pages/auth/VerifyEmailPage";
-import { DashboardPage } from "../pages/student-old/DashboardPage";
-import { ExamPage } from "../pages/student-old/ExamPage";
-import { AdminPage } from "../pages/admin/AdminPage";
+
+// Auth Routes
 import LoginPage from "../pages/auth/LoginPage";
 import RegisterPage from "../pages/auth/RegisterPage";
 import { GuestRoute } from "./GuestRoute";
 import { ProtectedRoute } from "./ProtectedRoute";
-import AdminOverviewPage from "../pages/admin/AdminOverviewPage";
+import { ForgotPasswordPage } from "../pages/auth/ForgotPasswordPage";
+import { VerifyEmailPage } from "../pages/auth/VerifyEmailPage";
+
+// Error Routes
+import { UnauthorizedPage } from "../pages/common/UnauthorizedPage";
+import { NotFoundPage } from "../pages/common/NotFoundPage";
+
+// Layouts
 import AdminLayout from "../layouts/AdminLayout";
-import AdminCoursesPage from "../pages/admin/AdminCoursesPage";
-import AdminExamsPage from "../pages/admin/AdminExamsPage";
-import AdminTeamPage from "../pages/admin/AdminTeamPage";
-import AdminStudentsPage from "../pages/admin/AdminStudentsPage";
-import AdminMessagesPage from "../pages/admin/AdminMessagesPage";
 import { MainLayout } from "../layouts/MainLayout";
-import AdminEnrollments from "../pages/admin/AdminEnrollments";
+import { TeacherLayout } from "../layouts/TeacherLayout";
+import { StudentLayout } from "../layouts/StudentLayout";
+
+// Punlic Routes
+import { HomePage } from "../pages/common/HomePage";
+import { CoursesPage } from "../pages/common/CoursesPage";
+import { CourseDetailPage } from "../pages/common/CourseDetailPage";
 import { PublicTestsPage } from "../pages/common/PublicTestsPage";
 import { FeesPage } from "../pages/common/FeesPage";
-import { StudentLayout } from "../layouts/StudentLayout";
-import { TeacherLayout } from "../layouts/TeacherLayout";
-import { UnauthorizedPage } from "../pages/common/UnauthorizedPage";
+
+// Student Routes
 import { StudentDashboard } from "../pages/student/StudentDashboard";
 import { StudentCourses } from "../pages/student/StudentCourses";
 import { CoursePlayerPage } from "../pages/student/CoursePlayerPage";
@@ -39,6 +39,8 @@ import { StudentFeesPage } from "../pages/student/StudentFeesPage";
 import { StudentCertificatesPage } from "../pages/student/StudentCertificatesPage";
 import { StudentProgressPage } from "../pages/student/StudentProgressPage";
 import { StudentProfilePage } from "../pages/student/StudentProfilePage";
+
+// Teacher Routes
 import { TeacherDashboard } from "../pages/teacher/TeacherDashboard";
 import { TeacherCoursesPage } from "../pages/teacher/TeacherCoursesPage";
 import { TeacherStudentsPage } from "../pages/teacher/TeacherStudentsPage";
@@ -54,6 +56,15 @@ import { TeacherDiscussionsPage } from "../pages/teacher/TeacherDiscussionsPage"
 import { TeacherSettingsPage } from "../pages/teacher/TeacherSettingsPage";
 import { TeacherAttendancePage } from "../pages/teacher/TeacherAttendancePage";
 import { TeacherMcqBankPage } from "../pages/teacher/TeacherMcqBankPage";
+
+// Admin Routes
+import AdminEnrollments from "../pages/admin/AdminEnrollments";
+import AdminOverviewPage from "../pages/admin/AdminOverviewPage";
+import AdminCoursesPage from "../pages/admin/AdminCoursesPage";
+import AdminExamsPage from "../pages/admin/AdminExamsPage";
+import AdminTeamPage from "../pages/admin/AdminTeamPage";
+import AdminStudentsPage from "../pages/admin/AdminStudentsPage";
+import AdminMessagesPage from "../pages/admin/AdminMessagesPage";
 import { AdminCategoriesPage } from "../pages/admin/AdminCategoriesPage";
 import { AdminModulesPage } from "../pages/admin/AdminModulesPage";
 import { AdminLessonsPage } from "../pages/admin/AdminLessonsPage";
@@ -73,6 +84,7 @@ import { AdminAutoCertificatesPage } from "../pages/admin/AdminAutoCertificatesP
 import { AdminPaymentGatewayPage } from "../pages/admin/AdminPaymentGatewayPage";
 import { AdminRevenuePage } from "../pages/admin/AdminRevenuePage";
 
+
 export function AppRoutes() {
   return (
     <Routes>
@@ -82,7 +94,7 @@ export function AppRoutes() {
         <Route path="courses" element={<CoursesPage />} />
         <Route path="course/:id" element={<CourseDetailPage />} />
         <Route path="/tests" element={<PublicTestsPage />} />
-        <Route path="/fees" element={<FeesPage />} />
+        <Route path="/course-fees" element={<FeesPage />} />
         {/* Auth Routes */}
         <Route
           path="/login"

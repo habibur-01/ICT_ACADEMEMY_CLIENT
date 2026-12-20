@@ -12,7 +12,7 @@ import {
 
 import { BrandLogo } from "../BrandLogo";
 import { useAuth } from "../../context/AuthContext";
-import { ADMIN_SECTIONS } from "../../data/adminMenu";
+import { ADMIN_SECTIONS } from "../../data/menu";
 
 
 const isGroupPathMatch = (pathname, group) =>
@@ -102,12 +102,12 @@ export default function AdminSidebar({ isOpen, onClose }) {
         </div>
 
         <nav className="sidebar-scroll flex-1 overflow-y-auto px-3 py-4">
-          {ADMIN_SECTIONS.map((section, sectionIndex) => (
+          {ADMIN_SECTIONS?.map((section, sectionIndex) => (
             <div
               key={section.heading}
               className={
                 sectionIndex > 0
-                  ? "mt-4 border-t border-[var(--sidebar-border)] pt-4"
+                  ? "mt-4 border-t border-sidebar pt-4"
                   : ""
               }
             >
