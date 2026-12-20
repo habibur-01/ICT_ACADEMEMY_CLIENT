@@ -10,6 +10,8 @@ export function MainLayout() {
   const showFooter =
     pathname === "/" ||
     pathname === "/courses" ||
+    pathname === "/privacy" ||
+    pathname === "/refund" ||
     pathname.startsWith("/course/");
 
   return (
