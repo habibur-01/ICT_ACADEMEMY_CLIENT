@@ -1,4 +1,6 @@
 import { useNavigate } from "react-router-dom";
+import { ShoppingCart } from "lucide-react";
+import { useCart } from "../context/CartContext";
 import { LV } from "../data/constants";
 import { tkn } from "../utils/format";
 
@@ -10,6 +12,7 @@ const THUMB_GRADIENTS = {
 
 export const CourseCard = ({ c }) => {
   const navigate = useNavigate();
+  const { addToCart } = useCart();
   return (
     <div className="c bg-[var(--cd)] border border-[var(--bd)] rounded-2xl p-[18px] transition-all duration-200 hover:scale-[1.04] hover:shadow-[0_12px_20px_-6px_#e5322d99]">
       {c.image ? (
@@ -40,12 +43,23 @@ export const CourseCard = ({ c }) => {
           <b className="text-[21px]">{tkn(c.price)}</b>
           <s className="text-[var(--mu)] text-[13px] ml-1.5">{tkn(c.old)}</s>
         </span>
-        <button
-          className="bg-[var(--pr)] text-white border-0 rounded-[10px] px-3 py-1.5 text-[13px] font-semibold cursor-pointer"
-          onClick={() => navigate("/course/" + c.id)}
-        >
-          বিস্তারিত
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            className="bg-[var(--pr)] text-white border-0 rounded-[10px] px-3 py-1.5 text-[13px] font-semibold cursor-pointer"
+            onClick={() => navigate("/course/" + c.id)}
+          >
+            বিস্তারিত
+          </button>
+          <button
+            type="button"
+            className="inline-flex items-center gap-1.5 border border-[var(--bd)] bg-[var(--cd)] text-[var(--tx)] rounded-[10px] px-3 py-1.5 text-[13px] font-semibold cursor-pointer"
+            onClick={() => addToCart(c)}
+            aria-label={`${c.title} কার্টে যোগ করুন`}
+          >
+            <ShoppingCart size={15} />
+            কার্টে যোগ
+          </button>
+        </div>
       </div>
     </div>
   );

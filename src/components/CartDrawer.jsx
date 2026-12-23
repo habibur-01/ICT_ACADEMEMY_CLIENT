@@ -1,25 +1,58 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { CheckCircle2, ShoppingCart, Trash2, X, ArrowRight, Loader2 } from 'lucide-react';
-import { getCourseById } from '../data/catalog';
-import { enrollStudentInCourse } from '../services/lmsService';
+import { getPaymentMethods, quoteCheckout, submitCheckout } from '../services/lmsService';
 import { useCart } from '../context/CartContext';
 import { useAuth } from '../context/AuthContext';
 
 export function CartDrawer() {
-  const { items, isOpen, closeCart, removeFromCart, clearCart, totalPrice, totalOriginalPrice } =
+  const { items, isOpen, closeCart, removeFromCart, clearCart, cartError } =
     useCart();
   const { user, profile } = useAuth();
   const navigate = useNavigate();
   const [paymentRef, setPaymentRef] = useState('');
+  const [paymentMethod, setPaymentMethod] = useState('');
+  const [paymentMethods, setPaymentMethods] = useState([]);
+  const [couponInput, setCouponInput] = useState('');
+  const [couponCode, setCouponCode] = useState('');
+  const [quote, setQuote] = useState(null);
   const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState < string | null > (null);
+  const [error, setError] = useState (null);
   const [done, setDone] = useState(false);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    let active = true;
+    getPaymentMethods().then((methods) => {
+      if (!active) return;
+      setPaymentMethods(methods);
+      setPaymentMethod((current) => methods.some((method) => method.code === current) ? current : methods[0]?.code || '');
+    }).catch((err) => {
+      if (active) setError(err.response?.data?.message || 'Could not load payment methods.');
+    });
+    return () => { active = false; };
+  }, [isOpen]);
+
+  useEffect(() => {
+    if (!isOpen || !items.length || !user) {
+      setQuote(null);
+      return;
+    }
+    let active = true;
+    quoteCheckout(items.map((item) => Number(item.courseId)), couponCode || undefined)
+      .then((result) => { if (active) setQuote(result); })
+      .catch((err) => {
+        if (active) {
+          setQuote(null);
+          setError(err.response?.data?.message || 'Could not calculate the cart total.');
+        }
+      });
+    return () => { active = false; };
+  }, [isOpen, items, user, couponCode]);
 
   if (!isOpen) return null;
 
-  const savings = Math.max(0, totalOriginalPrice - totalPrice);
-
+  const selectedMethod = paymentMethods.find((method) => method.code === paymentMethod);
   const handleCheckout = async () => {
     setError(null);
     if (!user || !profile) {
@@ -28,15 +61,23 @@ export function CartDrawer() {
       return;
     }
 
+    if (!quote) {
+      setError('Please wait for the cart total to calculate.');
+      return;
+    }
+    if (quote.total > 0 && !paymentRef.trim()) {
+      setError('Enter the payment transaction ID.');
+      return;
+    }
     setSubmitting(true);
     try {
-      for (const item of items) {
-        const course = getCourseById(item.courseId);
-        if (course) {
-          await enrollStudentInCourse(user.uid, course, paymentRef);
-        }
-      }
-      clearCart();
+      await submitCheckout({
+        course_ids: items.map((item) => Number(item.courseId)),
+        method: quote.total === 0 ? 'free' : selectedMethod?.code,
+        trx: quote.total === 0 ? undefined : paymentRef.trim(),
+        ...(couponCode ? { coupon_code: couponCode } : {}),
+      });
+      await clearCart();
       setDone(true);
       setTimeout(() => {
         setDone(false);
@@ -44,8 +85,8 @@ export function CartDrawer() {
         closeCart();
         navigate('/student/courses');
       }, 1100);
-    } catch {
-      setError('Could not complete enrollment right now. Please try again.');
+    } catch (error) {
+      setError(error.response?.data?.message || 'Could not submit payment. Please try again.');
     } finally {
       setSubmitting(false);
     }
@@ -80,10 +121,10 @@ export function CartDrawer() {
             <div className="py-16 text-center">
               <CheckCircle2 className="mx-auto h-12 w-12 text-emerald-500 mb-3" />
               <h3 className="text-lg font-bold text-slate-900 dark:text-white">
-                Enrollment Submitted
+                Payment Submitted
               </h3>
               <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
-                Redirecting to your student courses…
+                Your enrollment will be active after admin approval.
               </p>
             </div>
           ) : items.length === 0 ? (
@@ -95,6 +136,7 @@ export function CartDrawer() {
               <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
                 Add any SSC, HSC, or Admission ICT batch to enroll.
               </p>
+              {cartError && <p className="mx-auto mt-3 max-w-xs text-xs font-medium text-red-600 dark:text-red-400">{cartError}</p>}
               <button
                 onClick={() => {
                   closeCart();
@@ -111,19 +153,10 @@ export function CartDrawer() {
                 key={item.courseId}
                 className="flex gap-3.5 rounded-xl border border-slate-200 dark:border-slate-800 p-3.5 bg-slate-50/70 dark:bg-[#141C3B]"
               >
-                <div
-                  className={`h-16 w-20 shrink-0 rounded-lg ${item.gradientClass} flex items-end p-2`}
-                >
-                  <span className="text-[11px] font-bold text-white leading-tight">
-                    {item.track} ICT
-                  </span>
-                </div>
+                {item.image ? <img src={item.image} alt="" className="h-16 w-20 shrink-0 rounded-lg object-cover" /> : <div className={`h-16 w-20 shrink-0 rounded-lg ${item.gradientClass || 'bg-gradient-to-br from-blue-600 to-indigo-700'} flex items-end p-2`}><span className="text-[11px] font-bold text-white leading-tight">{item.track} ICT</span></div>}
                 <div className="flex-1 min-w-0">
                   <p className="text-sm font-semibold text-slate-900 dark:text-white truncate">
                     {item.title}
-                  </p>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                    {item.track} Track
                   </p>
                   <div className="mt-2 flex items-center justify-between">
                     <span className="text-sm font-bold text-slate-900 dark:text-white tabular-nums">
@@ -145,57 +178,79 @@ export function CartDrawer() {
 
         {items.length > 0 && !done && (
           <div className="border-t border-slate-200 dark:border-slate-800 p-6 space-y-4 bg-white dark:bg-[#0E142D]">
-            {totalPrice > 0 && (
+            {quote?.total > 0 && (
+              <div className="space-y-3">
+                <label className="block text-xs font-medium text-slate-600 dark:text-slate-300">Payment method</label>
+                <select value={paymentMethod} onChange={(event) => setPaymentMethod(event.target.value)} disabled={!paymentMethods.length} className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#141C3B] px-3 py-2.5 text-sm text-slate-900 dark:text-white disabled:opacity-60">
+                  <option value="">{paymentMethods.length ? 'Select payment method' : 'No payment methods available'}</option>
+                  {paymentMethods.map((method) => <option key={method.code} value={method.code}>{method.name}</option>)}
+                </select>
+                {selectedMethod && <div className="rounded-lg bg-slate-50 dark:bg-[#141C3B] p-3 text-xs text-slate-600 dark:text-slate-300">
+                  <div className="flex items-center gap-2">
+                    {selectedMethod.logo_url && <img src={selectedMethod.logo_url} alt={selectedMethod.name} className="h-8 w-8 object-contain" />}
+                    <p className="font-semibold">{selectedMethod.name} · {selectedMethod.account_type}</p>
+                  </div>
+                  <p className="mt-2 font-mono text-sm font-bold">{selectedMethod.account_number}</p>
+                  <p className="mt-1">{selectedMethod.instructions}</p>
+                </div>}
+              </div>
+            )}
+            {quote?.total > 0 && (
               <div>
-                <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1.5">
-                  Payment Reference / bKash TxID (optional)
-                </label>
+                <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1.5">Payment transaction ID</label>
                 <input
                   type="text"
                   value={paymentRef}
                   onChange={(e) => setPaymentRef(e.target.value)}
                   maxLength={64}
-                  placeholder="e.g. TXN-9A48K2"
+                  placeholder="Enter transaction ID"
                   className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#141C3B] px-3 py-2 text-sm text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#EE3B2B]/40"
                 />
                 <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
-                  Paid batches start as pending verification; free courses activate instantly.
+                  Enrollment stays pending until admin verifies your payment.
                 </p>
               </div>
             )}
 
+            {quote?.total > 0 && paymentMethods.length === 0 && <p className="text-xs text-red-600 dark:text-red-400">No payment methods are enabled. Please contact the administrator.</p>}
             <div className="space-y-1.5 text-sm">
-              {savings > 0 && (
+              {quote?.discount_amount > 0 && (
                 <div className="flex justify-between text-emerald-600 dark:text-emerald-400">
-                  <span>25% Batch Discount</span>
-                  <span className="tabular-nums">-৳{savings.toLocaleString()}</span>
+                  <span>Coupon discount</span>
+                  <span className="tabular-nums">-৳{quote.discount_amount.toLocaleString()}</span>
                 </div>
               )}
+              <div className="flex justify-between text-slate-600 dark:text-slate-300"><span>Subtotal</span><span>৳{(quote?.subtotal ?? items.reduce((sum, item) => sum + (Number(item.price) || 0), 0)).toLocaleString()}</span></div>
+              <div className="flex gap-2">
+                <input value={couponInput} onChange={(e) => setCouponInput(e.target.value)} placeholder="Coupon code" className="min-w-0 flex-1 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#141C3B] px-3 py-2 text-sm text-slate-900 dark:text-white" />
+                <button type="button" onClick={() => setCouponCode(couponInput.trim())} className="rounded-lg border border-slate-300 dark:border-slate-700 px-3 text-xs font-semibold">Apply</button>
+                {couponCode && <button type="button" onClick={() => { setCouponCode(''); setCouponInput(''); }} className="text-xs text-red-500">Remove</button>}
+              </div>
               <div className="flex justify-between text-base font-bold text-slate-900 dark:text-white pt-1">
                 <span>Total Payable</span>
                 <span className="tabular-nums">
-                  {totalPrice === 0 ? 'Free' : `৳${totalPrice.toLocaleString()}`}
+                  {(quote?.total ?? items.reduce((sum, item) => sum + (Number(item.price) || 0), 0)) === 0 ? 'Free' : `৳${(quote?.total ?? items.reduce((sum, item) => sum + (Number(item.price) || 0), 0)).toLocaleString()}`}
                 </span>
               </div>
             </div>
 
-            {error && (
-              <p className="text-xs font-medium text-red-600 dark:text-red-400">{error}</p>
+            {(error || cartError) && (
+              <p className="text-xs font-medium text-red-600 dark:text-red-400">{error || cartError}</p>
             )}
 
             <button
               onClick={handleCheckout}
-              disabled={submitting}
+              disabled={submitting || (!!user && (!quote || (quote.total > 0 && !selectedMethod)))}
               className="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-[#EE3B2B] hover:bg-[#D62F20] disabled:opacity-60 px-5 py-3 text-sm font-semibold text-white transition-colors"
             >
               {submitting ? (
                 <>
                   <Loader2 className="h-4 w-4 animate-spin" />
-                  Confirming Enrollment…
+                  Submitting Payment…
                 </>
               ) : user ? (
                 <>
-                  Confirm Enrollment
+                  {quote?.total === 0 ? 'Enroll for Free' : 'Submit Payment'}
                   <ArrowRight className="h-4 w-4" />
                 </>
               ) : (

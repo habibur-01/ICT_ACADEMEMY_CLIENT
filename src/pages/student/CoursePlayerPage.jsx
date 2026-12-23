@@ -1,201 +1,121 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { ArrowLeft, CheckCircle2, Circle, FileText, Loader2, MessageSquare, PlayCircle, Video } from "lucide-react";
-import { getCourseById } from "../../data/catalog";
-import { CourseExtras } from "../../components/CourseExtras";
-import { useAuth } from "../../context/AuthContext";
-import { enrollStudentInCourse, fetchLessonProgress, fetchMyEnrollments, toggleLessonCompletion } from "../../services/lmsService";
+import { ArrowLeft, BookOpen, CalendarDays, ExternalLink, FileText, Loader2, PlayCircle, Video } from "lucide-react";
+import { useCourses } from "../../hooks/useCourses";
+import { getStudentCourseModules, getStudentLiveClasses } from "../../services/lmsService";
+
+function mediaSource(value) {
+  const raw = String(value || "").trim();
+  if (!raw) return null;
+  let url;
+  try { url = new URL(raw); } catch { return null; }
+  if (!["https:", "http:"].includes(url.protocol)) return null;
+
+  const youtubeId = url.hostname.includes("youtu.be")
+    ? url.pathname.split("/").filter(Boolean)[0]
+    : url.searchParams.get("v") || url.pathname.match(/\/(?:embed|shorts)\/([^/?]+)/)?.[1];
+  if (youtubeId && /youtube\.com$|youtu\.be$/.test(url.hostname)) {
+    return { kind: "embed", src: `https://www.youtube-nocookie.com/embed/${encodeURIComponent(youtubeId)}` };
+  }
+  if (url.hostname === "drive.google.com") {
+    const driveId = url.pathname.match(/\/file\/d\/([^/]+)/)?.[1];
+    if (driveId) return { kind: "embed", src: `https://drive.google.com/file/d/${encodeURIComponent(driveId)}/preview` };
+  }
+  if (url.hostname.endsWith("vimeo.com")) {
+    const vimeoId = url.pathname.split("/").filter(Boolean).pop();
+    if (/^\d+$/.test(vimeoId || "")) return { kind: "embed", src: `https://player.vimeo.com/video/${vimeoId}` };
+  }
+  if (/\.(mp4|webm|ogg)(?:$|\?)/i.test(url.href)) return { kind: "video", src: url.href };
+  return { kind: "embed", src: url.href };
+}
+
+function formatDate(value) {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? "Schedule to be announced" : date.toLocaleString();
+}
+
 export function CoursePlayerPage() {
   const { courseId } = useParams();
-  const { user, authReady } = useAuth();
-  const course = courseId ? getCourseById(courseId) : undefined;
-  const [activeLessonId, setActiveLessonId] = useState(course?.lessons[0]?.id ?? "");
-  const [completedIds, setCompletedIds] = useState(new Set());
-  const [isEnrolled, setIsEnrolled] = useState(false);
+  const { data: courses = [], isLoading: coursesLoading } = useCourses();
+  const course = courses.find((item) => String(item.id) === String(courseId));
+  const [modules, setModules] = useState([]);
+  const [liveClasses, setLiveClasses] = useState([]);
+  const [activeLessonId, setActiveLessonId] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [savingLessonId, setSavingLessonId] = useState(null);
+  const [error, setError] = useState("");
+
   useEffect(() => {
-    if (!course) return;
-    setActiveLessonId(course.lessons[0]?.id ?? "");
-  }, [course]);
-  useEffect(() => {
-    if (!authReady || !user || !course) return;
+    if (coursesLoading) return;
+    if (!course) {
+      setLoading(false);
+      setError("Course not found.");
+      return;
+    }
     let active = true;
     setLoading(true);
-    Promise.all([fetchLessonProgress(user.uid, course.id), fetchMyEnrollments(user.uid)]).then(([progressList, enrollments]) => {
+    setError("");
+    const requests = [getStudentCourseModules(course.id)];
+    if (["live", "mixed"].includes(course.delivery_mode)) requests.push(getStudentLiveClasses(course.id));
+    Promise.all(requests).then(([courseModules, classes = []]) => {
       if (!active) return;
-      setCompletedIds(new Set(progressList.filter((p) => p.completed).map((p) => p.lessonId)));
-      setIsEnrolled(enrollments.some((e) => e.courseId === course.id));
+      const publishedModules = courseModules.map((module) => ({
+        ...module,
+        lessons: (module.lessons || []).filter((lesson) => lesson.is_published !== false),
+      }));
+      setModules(publishedModules);
+      setLiveClasses(classes);
+      const firstLesson = publishedModules.flatMap((module) => module.lessons).find((lesson) => lesson.video_url || lesson.content);
+      setActiveLessonId(firstLesson?.id ?? publishedModules.flatMap((module) => module.lessons)[0]?.id ?? null);
+    }).catch((requestError) => {
+      if (active) setError(requestError.response?.data?.message || "Course content could not be loaded.");
     }).finally(() => {
       if (active) setLoading(false);
     });
-    return () => {
-      active = false;
-    };
-  }, [
-    authReady,
-    user,
-    course
-  ]);
-  if (!course) {
-    return <div className="py-16 text-center">
-      <p className="text-lg font-bold text-[var(--tx)]">Course not found</p>
-      <Link to="/student/courses" className="mt-4 inline-block text-sm font-semibold text-[var(--pr)]">
-        ← Back to My Courses
-      </Link>
-    </div>;
-  }
-  const activeLesson = course.lessons.find((l) => l.id === activeLessonId) ?? course.lessons[0];
-  const isCompleted = completedIds.has(activeLesson.id);
-  const progressPercent = Math.round(completedIds.size / Math.max(1, course.lessons.length) * 100);
-  const handleToggleComplete = async (lessonId) => {
-    if (!user) return;
-    const nextState = !completedIds.has(lessonId);
-    setSavingLessonId(lessonId);
-    try {
-      await toggleLessonCompletion(user.uid, course.id, lessonId, nextState, course.lessons.length, completedIds.size, isEnrolled);
-      setCompletedIds((prev) => {
-        const next = new Set(prev);
-        if (nextState) next.add(lessonId);
-        else next.delete(lessonId);
-        return next;
-      });
-    } finally {
-      setSavingLessonId(null);
-    }
-  };
-  const handleEnrollHere = async () => {
-    if (!user) return;
-    setSavingLessonId("enroll");
-    try {
-      await enrollStudentInCourse(user.uid, course);
-      setIsEnrolled(true);
-    } finally {
-      setSavingLessonId(null);
-    }
-  };
-  const LessonIcon = activeLesson.type === "live" ? Video : activeLesson.type === "note" ? FileText : PlayCircle;
-  return <div className="space-y-6">
-    <div className="flex flex-wrap items-center justify-between gap-4">
-      <div>
-        <Link to="/student/courses" className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--mu)] hover:text-[var(--pr)] mb-1">
-          <ArrowLeft className="h-3.5 w-3.5" />
-          My Courses
-        </Link>
-        <h1 className="text-xl sm:text-2xl font-extrabold text-[var(--tx)]">
-          {course.title}
-        </h1>
-      </div>
-      <div className="text-right">
-        <p className="text-xs text-[var(--mu)] tabular-nums">
-          {completedIds.size} of {course.lessons.length} lessons completed ({progressPercent}%)
-        </p>
-        <div className="mt-1.5 h-2 w-48 rounded-full bg-[var(--bd)] overflow-hidden ml-auto">
-          <div className="h-full rounded-full bg-[var(--ok)] transition-all" style={{ width: `${progressPercent}%` }} />
-        </div>
-      </div>
+    return () => { active = false; };
+  }, [course?.id, coursesLoading]);
+
+  const lessons = useMemo(() => modules.flatMap((module) => (module.lessons || []).map((lesson) => ({
+    ...lesson,
+    moduleTitle: module.title,
+    moduleNumber: module.number ?? module.position,
+  }))), [modules]);
+  const activeLesson = lessons.find((lesson) => String(lesson.id) === String(activeLessonId));
+  const media = mediaSource(activeLesson?.video_url);
+
+  if (coursesLoading || loading) return <div className="flex items-center justify-center py-24 text-sm text-[var(--mu)]"><Loader2 className="mr-2 h-5 w-5 animate-spin" />Loading course player…</div>;
+  if (error) return <div className="mx-auto max-w-2xl py-16 text-center"><p className="font-semibold text-[var(--pr)]">{error}</p><Link to="/student/courses" className="mt-4 inline-flex items-center gap-2 text-sm font-semibold text-[var(--ac)]"><ArrowLeft size={16} /> Back to My Courses</Link></div>;
+
+  return <div className="mx-auto max-w-7xl space-y-5">
+    <div>
+      <Link to="/student/courses" className="mb-2 inline-flex items-center gap-1.5 text-xs font-medium text-[var(--mu)] hover:text-[var(--pr)]"><ArrowLeft size={14} /> My Courses</Link>
+      <h1 className="text-2xl font-extrabold text-[var(--tx)]">{course.title}</h1>
+      <p className="mt-1 text-sm text-[var(--mu)]">{course.delivery_mode === "live" ? "Live course" : course.delivery_mode === "mixed" ? "Live and recorded course" : "Recorded course"}</p>
     </div>
 
-    {!isEnrolled && !loading && <div className="rounded-xl border border-amber-200 dark:border-amber-800/60 bg-amber-50 dark:bg-amber-950/30 p-4 flex flex-wrap items-center justify-between gap-3">
-      <p className="text-sm text-amber-900 dark:text-amber-200">
-        You are previewing this batch. Enroll to save official course progress and invoice
-        records.
-      </p>
-      <button onClick={handleEnrollHere} disabled={savingLessonId === "enroll"} className="rounded-lg bg-[var(--pr)] hover:opacity-90 px-4 py-2 text-xs font-semibold text-white">
-        {savingLessonId === "enroll" ? "Enrolling…" : course.price === 0 ? "Enroll Free" : "Enroll Now (Pending Payment)"}
-      </button>
-    </div>}
+    <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-[minmax(0,1fr)_350px]">
+      <main className="min-w-0 space-y-5">
+        <section className="overflow-hidden rounded-2xl border border-[var(--bd)] bg-black">
+          {media?.kind === "video" ? <video key={media.src} className="aspect-video w-full bg-black" src={media.src} controls playsInline preload="metadata">Your browser does not support HTML video.</video>
+            : media?.kind === "embed" ? <iframe key={media.src} className="aspect-video w-full bg-black" src={media.src} title={activeLesson?.title || course.title} allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowFullScreen />
+              : <div className="flex aspect-video flex-col items-center justify-center gap-3 bg-slate-950 px-6 text-center text-white"><PlayCircle className="h-12 w-12 text-white/70" /><p className="font-semibold">{activeLesson ? "Video has not been added to this lesson yet." : "Select a lesson to begin."}</p><p className="max-w-lg text-xs text-white/60">Add a video URL in the lesson settings to play it here.</p></div>}
+        </section>
 
-    <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
-      {/* Left: Interactive Lesson Stage */}
-      <div className="lg:col-span-2 space-y-5">
-        <div className={`rounded-2xl ${course.gradientClass} p-6 sm:p-10 text-white min-h-[260px] flex flex-col justify-between`}>
-          <div className="flex items-center justify-between text-xs text-white/85">
-            <span className="inline-flex items-center gap-1.5 font-medium capitalize">
-              <LessonIcon className="h-4 w-4" />
-              {activeLesson.type} Lesson
-            </span>
-            <span className="tabular-nums">{activeLesson.durationMinutes} min</span>
-          </div>
+        {activeLesson && <section className="rounded-2xl border border-[var(--bd)] bg-[var(--cd)] p-5 sm:p-6">
+          <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--mu)]"><BookOpen size={14} /> {activeLesson.moduleTitle}{activeLesson.number ? ` · Lesson ${activeLesson.number}` : ""}{activeLesson.duration ? ` · ${activeLesson.duration} min` : ""}</div>
+          <h2 className="mt-2 text-xl font-bold text-[var(--tx)]">{activeLesson.title}</h2>
+          {activeLesson.content && <div className="prose prose-sm mt-4 max-w-none whitespace-pre-wrap text-[var(--tx)]">{activeLesson.content}</div>}
+          {activeLesson.video_url && !media && <a href={activeLesson.video_url} target="_blank" rel="noreferrer" className="mt-4 inline-flex items-center gap-2 text-sm font-semibold text-[var(--ac)]">Open lesson resource <ExternalLink size={14} /></a>}
+        </section>}
 
-          <div className="py-6">
-            <p className="text-xs text-white/80">{activeLesson.chapter}</p>
-            <h2 className="mt-2 text-2xl sm:text-3xl font-extrabold leading-tight">
-              {activeLesson.title}
-            </h2>
-            <p className="mt-3 max-w-2xl text-sm text-white/90 leading-relaxed">
-              {activeLesson.summary}
-            </p>
-          </div>
+        {["live", "mixed"].includes(course.delivery_mode) && <section className="rounded-2xl border border-[var(--bd)] bg-[var(--cd)] p-5 sm:p-6">
+          <h2 className="flex items-center gap-2 font-bold text-[var(--tx)]"><CalendarDays size={18} /> Live classes</h2>
+          {liveClasses.length ? <div className="mt-4 space-y-3">{liveClasses.map((item) => <article key={item.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--bd)] p-4"><div><p className="font-semibold text-[var(--tx)]">{item.title}</p><p className="mt-1 text-xs text-[var(--mu)]">{formatDate(item.starts_at)} · {item.duration} minutes · {item.status}</p></div>{item.status === "scheduled" && <a href={item.zoom_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 rounded-lg bg-[var(--ac)] px-3 py-2 text-xs font-semibold text-white"><Video size={14} /> Join Zoom</a>}</article>)}</div> : <p className="mt-3 text-sm text-[var(--mu)]">No live sessions have been scheduled yet.</p>}
+        </section>}
+      </main>
 
-          <div className="flex flex-wrap items-center gap-3">
-            <button onClick={() => handleToggleComplete(activeLesson.id)} disabled={savingLessonId === activeLesson.id} className={`inline-flex items-center gap-2 rounded-lg px-4 py-2.5 text-sm font-semibold transition-colors ${isCompleted ? "bg-emerald-500 hover:bg-emerald-600 text-white" : "bg-white text-slate-900 hover:bg-slate-100"}`}>
-              {savingLessonId === activeLesson.id ? <Loader2 className="h-4 w-4 animate-spin" /> : isCompleted ? <CheckCircle2 className="h-4 w-4" /> : <Circle className="h-4 w-4" />}
-              {isCompleted ? "Completed" : "Mark Lesson Complete"}
-            </button>
-
-            <Link to={`/student/doubts?course=${course.id}&chapter=${encodeURIComponent(activeLesson.chapter)}`} className="inline-flex items-center gap-2 rounded-lg border border-white/30 bg-white/10 hover:bg-white/20 px-4 py-2.5 text-sm font-semibold text-white transition-colors">
-              <MessageSquare className="h-4 w-4" />
-              Ask a Doubt
-            </Link>
-          </div>
-        </div>
-
-        {/* Study Notes & Key Points */}
-        <div className="rounded-2xl border border-[var(--bd)] bg-[var(--cd)] p-6 space-y-4">
-          <h3 className="text-base font-bold text-[var(--tx)]">
-            Key Exam Takeaways
-          </h3>
-          <ul className="space-y-2.5">
-            {activeLesson.keyPoints.map((pt) => <li key={pt} className="flex items-start gap-2.5 text-sm text-[var(--tx)]">
-              <CheckCircle2 className="h-4 w-4 text-[var(--ok)] mt-0.5 shrink-0" />
-              <span>{pt}</span>
-            </li>)}
-          </ul>
-
-          {activeLesson.codeSnippet && <div className="pt-2">
-            <p className="text-xs font-semibold text-[var(--mu)] mb-2">
-              Code / Formula Reference
-            </p>
-            <pre className="overflow-x-auto rounded-xl bg-[var(--hd)] p-4 text-xs font-mono text-emerald-300 leading-relaxed">
-              <code>{activeLesson.codeSnippet}</code>
-            </pre>
-          </div>}
-        </div>
-
-        {/* Course-Wise Tutorials & Resources */}
-        <CourseExtras courseId={course.id} />
-      </div>
-
-      {/* Right: Chapter Checklist Sidebar */}
-      <aside className="rounded-2xl border border-[var(--bd)] bg-[var(--cd)] overflow-hidden">
-        <div className="px-5 py-4 border-b border-[var(--bd)]">
-          <h3 className="text-sm font-bold text-[var(--tx)]">
-            Course Curriculum
-          </h3>
-          <p className="text-xs text-[var(--mu)] mt-0.5">
-            Click any module to study or update completion.
-          </p>
-        </div>
-        <div className="divide-y divide-[var(--bd)]">
-          {course.lessons.map((lesson, idx) => {
-            const selected = lesson.id === activeLesson.id;
-            const done = completedIds.has(lesson.id);
-            return <button key={lesson.id} onClick={() => setActiveLessonId(lesson.id)} className={`flex w-full items-start gap-3 px-4 py-3.5 text-left transition-colors ${selected ? "bg-[var(--pr)]/10" : "hover:bg-[var(--bg)]"}`}>
-              {done ? <CheckCircle2 className="h-4 w-4 text-[var(--ok)] mt-0.5 shrink-0" /> : <span className="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full border border-[var(--bd)] text-[10px] font-bold text-[var(--mu)] tabular-nums">
-                {idx + 1}
-              </span>}
-              <div className="min-w-0 flex-1">
-                <p className={`text-xs font-semibold leading-snug ${selected ? "text-[var(--pr)]" : "text-[var(--tx)]"}`}>
-                  {lesson.title}
-                </p>
-                <p className="mt-0.5 text-[11px] text-[var(--mu)] tabular-nums">
-                  {lesson.type} · {lesson.durationMinutes} min
-                </p>
-              </div>
-            </button>;
-          })}
-        </div>
+      <aside className="overflow-hidden rounded-2xl border border-[var(--bd)] bg-[var(--cd)]">
+        <div className="border-b border-[var(--bd)] px-5 py-4"><h2 className="font-bold text-[var(--tx)]">Course content</h2><p className="mt-1 text-xs text-[var(--mu)]">{lessons.length} lessons · {modules.length} modules</p></div>
+        {modules.length ? <div className="max-h-[72vh] divide-y divide-[var(--bd)] overflow-y-auto">{modules.map((module) => <section key={module.id} className="py-2"><h3 className="px-4 py-2 text-xs font-bold text-[var(--mu)]">{module.number ? `Module ${module.number}: ` : ""}{module.title}</h3>{module.lessons?.length ? module.lessons.map((lesson) => <button key={lesson.id} type="button" onClick={() => setActiveLessonId(lesson.id)} className={`flex w-full items-start gap-3 px-4 py-3 text-left transition-colors ${String(lesson.id) === String(activeLessonId) ? "bg-[var(--ac)]/10 text-[var(--ac)]" : "text-[var(--tx)] hover:bg-[var(--bg)]"}`}><span className="mt-0.5 shrink-0">{lesson.video_url ? <PlayCircle size={16} /> : <FileText size={16} />}</span><span className="min-w-0"><span className="block text-sm font-semibold">{lesson.number ? `${lesson.number} ` : ""}{lesson.title}</span><span className="mt-1 block text-[11px] capitalize text-[var(--mu)]">{lesson.video_url ? "Video lesson" : "Lesson content"}{lesson.duration ? ` · ${lesson.duration} min` : ""}</span></span></button>) : <p className="px-4 pb-3 text-xs text-[var(--mu)]">No lessons added yet.</p>}</section>)}</div> : <div className="px-5 py-8 text-center text-sm text-[var(--mu)]">No modules have been added to this course yet.</div>}
       </aside>
     </div>
   </div>;

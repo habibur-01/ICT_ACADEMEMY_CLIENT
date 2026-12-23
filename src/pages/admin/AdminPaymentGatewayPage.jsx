@@ -1,47 +1,38 @@
 import { useEffect, useState } from "react";
 import { CreditCard, Loader2, Save, ShieldCheck } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
-import { fetchPlatformSettings, logAdminActivity, savePlatformSetting } from "../../services/adminExtendedService";
+import { logAdminActivity } from "../../services/adminExtendedService";
+import { getAdminPaymentMethods, savePaymentMethod } from "../../services/lmsService";
 const DEFAULT_GATEWAYS = [
 	{
-		id: "gw_bkash",
+		id: "bkash",
 		label: "bKash",
+		logoUrl: "",
 		accountNumber: "",
-		accountType: "Merchant",
-		mode: "sandbox",
+		accountType: "merchant",
 		instructions: "Send exact course fee via bKash Payment and submit the TrxID on enrollment.",
-		isEnabled: true,
+		isEnabled: false,
 		accentClass: "text-pink-600 dark:text-pink-400"
 	},
 	{
-		id: "gw_nagad",
+		id: "nagad",
 		label: "Nagad",
+		logoUrl: "",
 		accountNumber: "",
-		accountType: "Merchant",
-		mode: "sandbox",
+		accountType: "merchant",
 		instructions: "Complete Nagad payment to the merchant number and enter your transaction reference.",
-		isEnabled: true,
+		isEnabled: false,
 		accentClass: "text-orange-600 dark:text-orange-400"
 	},
 	{
-		id: "gw_rocket",
+		id: "rocket",
 		label: "Rocket (DBBL)",
+		logoUrl: "",
 		accountNumber: "",
-		accountType: "Personal",
-		mode: "sandbox",
+		accountType: "personal",
 		instructions: "Transfer fee using Rocket Send Money and provide the 10-digit TrxID.",
 		isEnabled: false,
 		accentClass: "text-purple-600 dark:text-purple-400"
-	},
-	{
-		id: "gw_sslcommerz",
-		label: "SSLCommerz / Card",
-		accountNumber: "",
-		accountType: "Merchant",
-		mode: "sandbox",
-		instructions: "Configure public Store ID reference here. Keep API passwords in server env variables.",
-		isEnabled: false,
-		accentClass: "text-[var(--ac)]"
 	}
 ];
 export function AdminPaymentGatewayPage({ embedded = false }) {
@@ -52,28 +43,21 @@ export function AdminPaymentGatewayPage({ embedded = false }) {
 	const [feedback, setFeedback] = useState(null);
 	useEffect(() => {
 		let active = true;
-		fetchPlatformSettings().then((settings) => {
+		getAdminPaymentMethods().then((settings) => {
 			if (!active) return;
-			const map = new Map(settings.map((s) => [s.id, s]));
+			const map = new Map(settings.map((s) => [s.code, s]));
 			setGateways(DEFAULT_GATEWAYS.map((gw) => {
 				const saved = map.get(gw.id);
 				if (!saved) return gw;
-				try {
-					const parsed = JSON.parse(saved.valueJson);
-					return {
-						...gw,
-						accountNumber: parsed.accountNumber ?? gw.accountNumber,
-						accountType: parsed.accountType === "Personal" || parsed.accountType === "Merchant" || parsed.accountType === "Agent" ? parsed.accountType : gw.accountType,
-						mode: parsed.mode === "live" ? "live" : "sandbox",
-						instructions: parsed.instructions ?? gw.instructions,
-						isEnabled: saved.isEnabled
-					};
-				} catch {
-					return {
-						...gw,
-						isEnabled: saved.isEnabled
-					};
-				}
+				return {
+					...gw,
+					label: saved.name ?? gw.label,
+					logoUrl: saved.logo_url ?? "",
+					accountNumber: saved.account_number ?? "",
+					accountType: saved.account_type ?? gw.accountType,
+					instructions: saved.instructions ?? "",
+					isEnabled: saved.is_enabled,
+				};
 			}));
 		}).catch(() => {
 			// Keep defaults if none saved yet
@@ -94,16 +78,13 @@ export function AdminPaymentGatewayPage({ embedded = false }) {
 		setSavingId(gw.id);
 		setFeedback(null);
 		try {
-			await savePlatformSetting(gw.id, {
-				key: gw.id,
-				label: `${gw.label} Gateway`,
-				valueJson: JSON.stringify({
-					accountNumber: gw.accountNumber.trim(),
-					accountType: gw.accountType,
-					mode: gw.mode,
-					instructions: gw.instructions.trim()
-				}),
-				isEnabled: gw.isEnabled
+			await savePaymentMethod(gw.id, {
+				name: gw.label.trim(),
+				logo_url: gw.logoUrl.trim(),
+				account_number: gw.accountNumber.trim(),
+				account_type: gw.accountType,
+				instructions: gw.instructions.trim(),
+				is_enabled: gw.isEnabled,
 			});
 			setFeedback({
 				type: "ok",
@@ -115,13 +96,13 @@ export function AdminPaymentGatewayPage({ embedded = false }) {
 					actorName: profile.displayName,
 					action: "Updated payment gateway",
 					entityType: "gateway",
-					entityLabel: `${gw.label} (${gw.mode} · ${gw.isEnabled ? "enabled" : "disabled"})`
+					entityLabel: `${gw.label} (${gw.isEnabled ? "enabled" : "disabled"})`
 				});
 			}
-		} catch {
+		} catch (error) {
 			setFeedback({
 				type: "err",
-				text: `Could not save ${gw.label} configuration.`
+				text: error.response?.data?.message || `Could not save ${gw.label} configuration.`
 			});
 		} finally {
 			setSavingId(null);
@@ -133,16 +114,14 @@ export function AdminPaymentGatewayPage({ embedded = false }) {
 				Payment Gateways
 			</h1>
 			<p className="mt-1 text-sm text-[var(--mu)]">
-				Manage non-secret merchant accounts, payment instructions, and sandbox/live mode for local gateways.
+				Configure mobile payment logos, account numbers, account types and checkout instructions.
 			</p>
 		</div>}
 
 		<div className="flex items-start gap-3 rounded-xl border border-[var(--ac)]/30 bg-[var(--ac)]/10 p-4 text-xs text-[var(--tx)]">
 			<ShieldCheck className="h-4 w-4 text-[var(--ac)] shrink-0 mt-0.5" />
 			<p className="leading-relaxed">
-				<strong className="font-bold">Security note:</strong> Only non-secret checkout configuration
-				(merchant/store numbers, instructions, enabled toggles) is stored in Firestore. Secret API
-				keys and store passwords must remain in server-side environment variables only.
+				<strong className="font-bold">Manual payment:</strong> Students use the configured number and submit their transaction ID. Approve payments from the Payments page.
 			</p>
 		</div>
 
@@ -157,12 +136,10 @@ export function AdminPaymentGatewayPage({ embedded = false }) {
 			{gateways.map((gw) => <section key={gw.id} className="rounded-2xl border border-[var(--bd)] bg-[var(--cd)] p-6 space-y-4">
 				<div className="flex items-center justify-between gap-3">
 					<div className="flex items-center gap-2.5">
-						<CreditCard className={`h-5 w-5 ${gw.accentClass}`} />
+						{gw.logoUrl ? <img src={gw.logoUrl} alt={gw.label} className="h-8 w-8 rounded object-contain" /> : <CreditCard className={`h-5 w-5 ${gw.accentClass}`} />}
 						<div>
 							<h2 className="text-base font-bold text-[var(--tx)]">{gw.label}</h2>
-							<p className="text-[11px] text-[var(--mu)] uppercase font-semibold">
-								{gw.mode} mode
-							</p>
+							<p className="text-[11px] text-[var(--mu)] uppercase font-semibold">{gw.id}</p>
 						</div>
 					</div>
 
@@ -175,9 +152,13 @@ export function AdminPaymentGatewayPage({ embedded = false }) {
 				<div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
 					<div>
 						<label className="block text-xs font-semibold text-[var(--tx)] mb-1">
-							{gw.id === "gw_sslcommerz" ? "Public Store ID" : "Account / Merchant Number"}
+							Account / Merchant Number
 						</label>
-						<input type="text" value={gw.accountNumber} onChange={(e) => updateGatewayField(gw.id, "accountNumber", e.target.value)} placeholder={gw.id === "gw_sslcommerz" ? "ictacademy_live" : "017XXXXXXXX"} className="w-full rounded-lg border border-[var(--bd)] bg-[var(--bg)] px-3 py-2 text-xs text-[var(--tx)] font-mono" />
+						<input type="text" value={gw.accountNumber} onChange={(e) => updateGatewayField(gw.id, "accountNumber", e.target.value)} placeholder="017XXXXXXXX" className="w-full rounded-lg border border-[var(--bd)] bg-[var(--bg)] px-3 py-2 text-xs text-[var(--tx)] font-mono" />
+					</div>
+					<div>
+						<label className="block text-xs font-semibold text-[var(--tx)] mb-1">Logo URL or local path</label>
+						<input type="text" value={gw.logoUrl} onChange={(e) => updateGatewayField(gw.id, "logoUrl", e.target.value)} placeholder="/payment-logos/bkash.png" className="w-full rounded-lg border border-[var(--bd)] bg-[var(--bg)] px-3 py-2 text-xs text-[var(--tx)]" />
 					</div>
 
 					<div>
@@ -185,19 +166,10 @@ export function AdminPaymentGatewayPage({ embedded = false }) {
 							Account Type
 						</label>
 						<select value={gw.accountType} onChange={(e) => updateGatewayField(gw.id, "accountType", e.target.value)} className="w-full rounded-lg border border-[var(--bd)] bg-[var(--bg)] px-3 py-2 text-xs text-[var(--tx)]">
-							<option value="Merchant">Merchant</option>
-							<option value="Personal">Personal</option>
-							<option value="Agent">Agent</option>
+							<option value="merchant">Merchant</option>
+							<option value="personal">Personal</option>
+							<option value="agent">Agent</option>
 						</select>
-					</div>
-				</div>
-
-				<div>
-					<label className="block text-xs font-semibold text-[var(--tx)] mb-1">Mode</label>
-					<div className="flex items-center gap-2">
-						{["sandbox", "live"].map((mode) => <button key={mode} type="button" onClick={() => updateGatewayField(gw.id, "mode", mode)} className={`rounded-lg border px-3 py-1.5 text-xs font-semibold capitalize transition-colors ${gw.mode === mode ? mode === "live" ? "border-[var(--ok)] bg-[var(--ok)]/10 text-[var(--ok)]" : "border-[var(--ac)] bg-[var(--ac)]/10 text-[var(--ac)]" : "border-[var(--bd)] bg-[var(--bg)] text-[var(--mu)]"}`}>
-							{mode}
-						</button>)}
 					</div>
 				</div>
 

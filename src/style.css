@@ -118,7 +118,37 @@
   color: inherit;
   border: 1px solid var(--bd);
 }
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
 
+.hero-atmosphere {
+  background-color: #0b1030;
+  background-image:
+    radial-gradient(circle at 18% 72%, rgba(229, 50, 45, 0.34) 0%, rgba(229, 50, 45, 0) 48%),
+    radial-gradient(circle at 82% 28%, rgba(29, 63, 214, 0.52) 0%, rgba(29, 63, 214, 0) 52%),
+    radial-gradient(circle at 52% 0%, rgba(79, 44, 152, 0.50) 0%, rgba(79, 44, 152, 0) 55%),
+    linear-gradient(115deg, #0b1030 0%, #171b31 48%, #1d3fd6 140%);
+}
+
+.text-balance {
+  text-wrap: balance;
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
 .hero {
   background: radial-gradient(circle at 70% 20%, #3a3fd8 0, #0b1030 62%);
   color: #fff;

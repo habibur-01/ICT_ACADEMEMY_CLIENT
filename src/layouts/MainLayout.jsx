@@ -3,6 +3,7 @@ import S from "../data/content";
 import { Navbar } from "../components/navbar/Navbar";
 import { ToTop } from "../components/ToTop";
 import Footer from "../components/footer/Footer";
+import { CartDrawer } from "../components/CartDrawer";
 
 export function MainLayout() {
   const { pathname } = useLocation();
@@ -25,6 +26,7 @@ export function MainLayout() {
       <Footer />
 
       <ToTop lift={showFooter} />
+      <CartDrawer />
     </div>
   );
 }
