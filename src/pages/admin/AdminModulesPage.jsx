@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
 import { Eye, EyeOff, Layers, Loader2, Pencil, Plus, Trash2, X } from "lucide-react";
-import { CATALOG_COURSES } from "../../data/catalog";
 import { createCourseModule, deleteCourseModule, fetchCourseModules, fetchManagedCourses, updateCourseModule } from "../../services/lmsService";
 export function AdminModulesPage() {
 	const [modules, setModules] = useState([]);
@@ -14,7 +13,7 @@ export function AdminModulesPage() {
 	const [modalOpen, setModalOpen] = useState(false);
 	const [editingId, setEditingId] = useState(null);
 	const [form, setForm] = useState({
-		courseId: CATALOG_COURSES[0].id,
+		courseId: "",
 		title: "",
 		description: "",
 		order: "1",
@@ -33,19 +32,11 @@ export function AdminModulesPage() {
 			active = false;
 		};
 	}, []);
-	const allCourseOptions = useMemo(() => {
-		const core = CATALOG_COURSES.map((c) => ({
-			id: c.id,
-			title: c.title,
-			track: c.track
-		}));
-		const custom = managedCourses.map((c) => ({
-			id: c.id,
-			title: c.title,
-			track: c.track
-		}));
-		return [...core, ...custom];
-	}, [managedCourses]);
+	const allCourseOptions = useMemo(() => managedCourses.map((c) => ({
+		id: String(c.id),
+		title: c.title,
+		track: c.level
+	})), [managedCourses]);
 	const filteredModules = useMemo(() => modules.filter((m) => courseFilter === "all" || m.courseId === courseFilter), [modules, courseFilter]);
 	const openCreate = () => {
 		const defaultCourseId = courseFilter !== "all" ? courseFilter : allCourseOptions[0]?.id ?? "";
@@ -173,7 +164,7 @@ export function AdminModulesPage() {
 
 			<div className="flex flex-wrap items-center gap-2">
 				<select value={courseFilter} onChange={(e) => setCourseFilter(e.target.value)} aria-label="Filter by course" className="rounded-lg border border-[var(--bd)] bg-[var(--cd)] px-3 py-2 text-xs font-semibold text-[var(--tx)]">
-					<option value="all">All Courses</option>
+							<option value="all">All Courses</option>
 					{allCourseOptions.map((c) => <option key={c.id} value={c.id}>
 						{c.title}
 					</option>)}

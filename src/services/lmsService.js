@@ -24,8 +24,15 @@ const safeApi = async (path, fallback) => {
   }
 };
 
-export const fetchManagedCourses = async () =>
-  safeApi("/courses", lsGet("managed_courses", CATALOG_COURSES));
+export const fetchManagedCourses = async () => {
+  try {
+    const { data } = await api.get("/api/courses");
+    const courses = data?.data ?? data;
+    return Array.isArray(courses) ? courses : [];
+  } catch {
+    return lsGet("managed_courses", CATALOG_COURSES);
+  }
+};
 
 export const createManagedCourse = async (payload) => {
   const list = lsGet("managed_courses", CATALOG_COURSES);
@@ -68,46 +75,100 @@ export const deleteCourseCategory = async (id) => {
   lsSet("course_categories", list);
 };
 
-export const fetchCourseModules = async () => lsGet("course_modules", []);
+const toModule = (module, course) => ({
+  id: module.id,
+  courseId: String(course.id),
+  courseTitle: course.title,
+  title: module.title,
+  description: module.description || "",
+  order: module.position,
+  isPublished: true,
+});
+
+export const fetchCourseModules = async () => {
+  const courses = await fetchManagedCourses();
+  const lists = await Promise.all(courses.map(async (course) => {
+    const { data } = await api.get(`/api/admin/courses/${course.id}/modules`);
+    return (data?.data ?? data ?? []).map((module) => toModule(module, course));
+  }));
+  return lists.flat();
+};
 
 export const createCourseModule = async (payload) => {
-  const list = await fetchCourseModules();
-  const item = { id: "mod-" + Date.now(), ...payload };
-  lsSet("course_modules", [...list, item]);
-  return item;
+  const { data } = await api.post(`/api/admin/courses/${payload.courseId}/modules`, {
+    title: payload.title,
+    description: payload.description || null,
+    position: payload.order,
+  });
+  const course = (await fetchManagedCourses()).find((item) => String(item.id) === String(payload.courseId));
+  return toModule(data?.data ?? data, course || { id: payload.courseId, title: payload.courseTitle });
 };
 
 export const updateCourseModule = async (id, patch) => {
-  const list = (await fetchCourseModules()).map((x) =>
-    x.id === id ? { ...x, ...patch } : x,
-  );
-  lsSet("course_modules", list);
+  const { data } = await api.patch(`/api/admin/modules/${id}`, {
+    title: patch.title,
+    description: patch.description || null,
+    position: patch.order,
+  });
+  return data?.data ?? data;
 };
 
 export const deleteCourseModule = async (id) => {
-  const list = (await fetchCourseModules()).filter((x) => x.id !== id);
-  lsSet("course_modules", list);
+  await api.delete(`/api/admin/modules/${id}`);
 };
 
-export const fetchCourseLessons = async () => lsGet("course_lessons", []);
+const toLesson = (lesson, module, course) => ({
+  id: lesson.id,
+  courseId: String(course.id),
+  moduleId: module.id,
+  moduleTitle: module.title,
+  title: lesson.title,
+  type: lesson.video_url ? "video" : "note",
+  durationMinutes: lesson.duration || 0,
+  order: lesson.position,
+  contentUrl: lesson.video_url || "",
+  summary: lesson.content || "",
+  isFreePreview: false,
+  isPublished: true,
+});
+
+export const fetchCourseLessons = async () => {
+  const courses = await fetchManagedCourses();
+  const modulesByCourse = await Promise.all(courses.map(async (course) => {
+    const { data } = await api.get(`/api/admin/courses/${course.id}/modules`);
+    return { course, modules: data?.data ?? data ?? [] };
+  }));
+  const lessonLists = await Promise.all(modulesByCourse.flatMap(({ course, modules }) => modules.map(async (module) => {
+    const { data } = await api.get(`/api/admin/modules/${module.id}/lessons`);
+    return (data?.data ?? data ?? []).map((lesson) => toLesson(lesson, module, course));
+  })));
+  return lessonLists.flat();
+};
 
 export const createCourseLesson = async (payload) => {
-  const list = await fetchCourseLessons();
-  const item = { id: "les-" + Date.now(), ...payload };
-  lsSet("course_lessons", [...list, item]);
-  return item;
+  const { data } = await api.post(`/api/admin/modules/${payload.moduleId}/lessons`, {
+    title: payload.title,
+    video_url: payload.contentUrl || null,
+    content: payload.summary || null,
+    duration: payload.durationMinutes,
+    position: payload.order,
+  });
+  return toLesson(data?.data ?? data, { id: payload.moduleId, title: payload.moduleTitle }, { id: payload.courseId, title: payload.courseTitle || "" });
 };
 
 export const updateCourseLesson = async (id, patch) => {
-  const list = (await fetchCourseLessons()).map((x) =>
-    x.id === id ? { ...x, ...patch } : x,
-  );
-  lsSet("course_lessons", list);
+  const { data } = await api.patch(`/api/admin/lessons/${id}`, {
+    title: patch.title,
+    video_url: patch.contentUrl || null,
+    content: patch.summary || null,
+    duration: patch.durationMinutes,
+    position: patch.order,
+  });
+  return data?.data ?? data;
 };
 
 export const deleteCourseLesson = async (id) => {
-  const list = (await fetchCourseLessons()).filter((x) => x.id !== id);
-  lsSet("course_lessons", list);
+  await api.delete(`/api/admin/lessons/${id}`);
 };
 
 export const fetchLessonProgress = async () => lsGet("lesson_progress", {});
@@ -123,24 +184,104 @@ export const toggleLessonCompletion = async (courseId, lessonId) => {
 };
 
 export const fetchMyEnrollments = async () => {
-  const d = await safeApi("/my", { courses: [], results: [] });
-  return d.courses || lsGet("my_enrollments", []);
+  const { data } = await api.get("/api/my");
+  const profile = data?.data ?? data;
+  return Array.isArray(profile?.courses) ? profile.courses : [];
+};
+export const fetchMyPayments = async () => {
+  const { data } = await api.get("/api/payments/my");
+  return data.data || [];
 };
 
-export const fetchAllEnrollments = async () => lsGet("all_enrollments", []);
+export const fetchAllEnrollments = async () => {
+  const { data } = await api.get("/api/admin/payments");
+  return (data.data || []).map((payment) => ({
+    id: payment.id,
+    studentId: payment.user_id,
+    courseTitle: (payment.items || []).map((item) => item.title).join(", "),
+    track: "",
+    amountPaid: payment.total,
+    paymentRef: payment.trx || "",
+    paymentStatus: payment.status === "approved" ? "paid" : payment.status === "rejected" ? "rejected" : "pending",
+    method: payment.method,
+  }));
+};
 
 export const enrollStudentInCourse = async (courseId, payload = {}) =>
   api("/enroll", "POST", { course_id: courseId, ...payload });
 
-export const updateEnrollmentPaymentStatus = async (id, paymentStatus) => {
-  const list = lsGet("all_enrollments", []).map((e) =>
-    e.id === id ? { ...e, paymentStatus } : e,
-  );
-  lsSet("all_enrollments", list);
+export const getPaymentMethods = async () => {
+  const { data } = await api.get("/api/payment-methods");
+  return data.data || [];
 };
 
-export const fetchAllUsers = async () =>
-  safeApi("/admin/students", lsGet("all_users", []));
+export const getStudentCourseModules = async (courseId) => {
+  const { data } = await api.get(`/api/courses/${courseId}/modules`);
+  return data.data || [];
+};
+
+export const getStudentLiveClasses = async (courseId) => {
+  const { data } = await api.get(`/api/courses/${courseId}/live-classes`);
+  return data.data || [];
+};
+
+export const getAdminPaymentMethods = async () => {
+  const { data } = await api.get("/api/admin/payment-methods");
+  return data.data || [];
+};
+
+export const savePaymentMethod = async (code, settings) => {
+  const { data } = await api.post("/api/admin/payment-methods", { ...settings, code });
+  return data.data;
+};
+
+export const addCourseToCart = async (courseId) => {
+  const { data } = await api.post("/api/cart/items", { course_id: courseId });
+  return data.data;
+};
+
+export const getStudentCart = async () => {
+  const { data } = await api.get("/api/cart");
+  return data.data;
+};
+
+export const removeCourseFromCart = async (courseId) => {
+  const { data } = await api.delete(`/api/cart/items/${courseId}`);
+  return data.data;
+};
+
+export const clearStudentCart = async () => {
+  const { data } = await api.delete("/api/cart");
+  return data.data;
+};
+
+export const quoteCheckout = async (courseIds, couponCode) => {
+  const { data } = await api.post("/api/checkout/quote", {
+    ...(courseIds ? { course_ids: courseIds } : {}),
+    ...(couponCode ? { coupon_code: couponCode } : {}),
+  });
+  return data.data;
+};
+
+export const submitCheckout = async (payload) => {
+  const { data } = await api.post("/api/checkout", payload);
+  return data.data;
+};
+
+export const updateEnrollmentPaymentStatus = async (id, paymentStatus) => {
+  const status = paymentStatus === "paid" ? "approved" : paymentStatus;
+  const { data } = await api.patch(`/api/admin/payments/${id}`, { status });
+  return data.data;
+};
+
+export const fetchAllUsers = async () => {
+  const { data } = await api.get("/api/admin/students");
+  return (data.data || []).map((student) => ({
+    ...student,
+    uid: student.id,
+    displayName: student.name,
+  }));
+};
 
 export const assignUserRole = async (uid, role) => {
   const list = (await fetchAllUsers()).map((u) =>

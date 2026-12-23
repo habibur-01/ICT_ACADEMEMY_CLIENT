@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
 import { Eye, EyeOff, FileText, Loader2, Pencil, PlayCircle, Plus, Trash2, Video, X } from "lucide-react";
-import { CATALOG_COURSES } from "../../data/catalog";
 import { createCourseLesson, deleteCourseLesson, fetchCourseLessons, fetchCourseModules, fetchManagedCourses, updateCourseLesson } from "../../services/lmsService";
 export function AdminLessonsPage() {
 	const [lessons, setLessons] = useState([]);
@@ -15,7 +14,7 @@ export function AdminLessonsPage() {
 	const [modalOpen, setModalOpen] = useState(false);
 	const [editingId, setEditingId] = useState(null);
 	const [form, setForm] = useState({
-		courseId: CATALOG_COURSES[0].id,
+		courseId: "",
 		moduleId: "",
 		title: "",
 		type: "video",
@@ -44,17 +43,10 @@ export function AdminLessonsPage() {
 			active = false;
 		};
 	}, []);
-	const allCourseOptions = useMemo(() => {
-		const core = CATALOG_COURSES.map((c) => ({
-			id: c.id,
-			title: c.title
-		}));
-		const custom = managedCourses.map((c) => ({
-			id: c.id,
-			title: c.title
-		}));
-		return [...core, ...custom];
-	}, [managedCourses]);
+	const allCourseOptions = useMemo(() => managedCourses.map((c) => ({
+		id: String(c.id),
+		title: c.title
+	})), [managedCourses]);
 	const courseTitleMap = useMemo(() => new Map(allCourseOptions.map((c) => [c.id, c.title])), [allCourseOptions]);
 	const availableModulesForForm = useMemo(() => modules.filter((m) => m.courseId === form.courseId), [modules, form.courseId]);
 	const filteredLessons = useMemo(() => lessons.filter((l) => courseFilter === "all" || l.courseId === courseFilter), [lessons, courseFilter]);

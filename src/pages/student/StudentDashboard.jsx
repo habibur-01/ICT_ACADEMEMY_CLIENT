@@ -45,29 +45,36 @@ export function StudentDashboard() {
   }
   return <div className="space-y-8">
     {/* Welcome Banner */}
-    <section className="hero-atmosphere rounded-2xl p-6 sm:p-8 text-white flex flex-col md:flex-row md:items-center justify-between gap-6">
-      <div>
-        <p className="text-xs font-medium text-indigo-200">
-          Student Dashboard · {profile?.track ?? "HSC"} Track
-        </p>
-        <h1 className="mt-1.5 text-2xl sm:text-3xl font-extrabold tracking-tight text-black">
-          Welcome back, {profile?.displayName?.split(" ")[0] ?? "Student"}
-        </h1>
-        <p className="mt-2 max-w-xl text-sm text-slate-500 leading-relaxed">
-          Pick up where you left off, join today’s live class, practice timed MCQs, or post a
-          doubt directly to your instructors.
-        </p>
-      </div>
-      <div className="flex flex-wrap gap-3 shrink-0">
-        <Link to="/student/courses" className="inline-flex items-center gap-2 rounded-lg bg-[#EE3B2B] hover:bg-[#D62F20] px-4 py-2.5 text-sm font-semibold text-white transition-colors whitespace-nowrap">
-          My Courses
-          <ArrowRight className="h-4 w-4" />
-        </Link>
-        <Link to="/student/tests" className="inline-flex items-center gap-2 rounded-lg border border-white/25 bg-black/10 hover:bg-black/15 px-4 py-2.5 text-sm font-semibold text-black transition-colors whitespace-nowrap">
-          Take MCQ Test
-        </Link>
-      </div>
-    </section>
+    {/* Welcome Banner */}
+      <section className="hero-atmosphere rounded-2xl p-6 sm:p-8 text-white flex flex-col md:flex-row md:items-center justify-between gap-6">
+        <div>
+          <p className="text-xs font-medium text-indigo-200">
+            Student Dashboard · {profile?.track ?? 'HSC'} Track
+          </p>
+          <h1 className="mt-1.5 text-2xl sm:text-3xl font-extrabold tracking-tight">
+            Welcome back, {profile?.displayName?.split(' ')[0] ?? 'Student'}
+          </h1>
+          <p className="mt-2 max-w-xl text-sm text-slate-200 leading-relaxed">
+            Pick up where you left off, join today’s live class, practice timed MCQs, or post a
+            doubt directly to your instructors.
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-3 shrink-0">
+          <Link
+            to="/student/courses"
+            className="inline-flex items-center gap-2 rounded-lg bg-[#EE3B2B] hover:bg-[#D62F20] px-4 py-2.5 text-sm font-semibold text-white transition-colors whitespace-nowrap"
+          >
+            My Courses
+            <ArrowRight className="h-4 w-4" />
+          </Link>
+          <Link
+            to="/student/tests"
+            className="inline-flex items-center gap-2 rounded-lg border border-white/25 bg-white/10 hover:bg-white/15 px-4 py-2.5 text-sm font-semibold text-white transition-colors whitespace-nowrap"
+          >
+            Take MCQ Test
+          </Link>
+        </div>
+      </section>
 
     {/* 4 KPI Strip */}
     <section className="grid grid-cols-2 lg:grid-cols-4 gap-4">

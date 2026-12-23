@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { CheckCircle2, CreditCard, Download, Loader2, RotateCcw, Search, Wallet } from "lucide-react";
+import { CheckCircle2, CreditCard, Download, Loader2, Search, Wallet, XCircle } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { fetchAllEnrollments, fetchAllUsers, updateEnrollmentPaymentStatus } from "../../services/lmsService";
 import { logAdminActivity } from "../../services/adminExtendedService";
@@ -46,11 +46,11 @@ export function AdminPaymentsPage() {
   const totals = useMemo(() => {
     const paid = enrollments.filter((e) => e.paymentStatus === "paid").reduce((sum, e) => sum + e.amountPaid, 0);
     const pending = enrollments.filter((e) => e.paymentStatus === "pending").reduce((sum, e) => sum + e.amountPaid, 0);
-    const refunded = enrollments.filter((e) => e.paymentStatus === "refunded").reduce((sum, e) => sum + e.amountPaid, 0);
+    const rejected = enrollments.filter((e) => e.paymentStatus === "rejected").reduce((sum, e) => sum + e.amountPaid, 0);
     return {
       paid,
       pending,
-      refunded
+      rejected
     };
   }, [enrollments]);
   const handleStatusChange = async (enr, nextStatus) => {
@@ -65,14 +65,14 @@ export function AdminPaymentsPage() {
       } : item));
       setFeedback({
         type: "ok",
-        text: `Marked transaction as ${nextStatus}.`
+        text: nextStatus === "paid" ? "Payment approved. Course access is active." : "Payment rejected."
       });
       if (user && profile) {
         const student = userMap.get(enr.studentId);
         void logAdminActivity({
           actorId: user.uid,
           actorName: profile.displayName,
-          action: `Updated payment status to ${nextStatus}`,
+          action: nextStatus === "paid" ? "Approved payment" : "Rejected payment",
           entityType: "payment",
           entityLabel: `${student?.displayName ?? enr.studentId} — ${enr.courseTitle}`
         });
@@ -146,9 +146,9 @@ export function AdminPaymentsPage() {
           </p>
         </div>
         <div className="rounded-xl border border-[var(--bd)] bg-[var(--cd)] p-4">
-          <p className="text-xs text-[var(--mu)]">Refunded</p>
+          <p className="text-xs text-[var(--mu)]">Rejected</p>
           <p className="mt-1 text-2xl font-extrabold text-[var(--pr)] tabular-nums">
-            ৳{totals.refunded.toLocaleString()}
+            ৳{totals.rejected.toLocaleString()}
           </p>
         </div>
       </div>
@@ -168,7 +168,7 @@ export function AdminPaymentsPage() {
             <option value="all">All Statuses</option>
             <option value="paid">Paid</option>
             <option value="pending">Pending</option>
-            <option value="refunded">Refunded</option>
+            <option value="rejected">Rejected</option>
           </select>
         </div>
 
@@ -221,13 +221,13 @@ export function AdminPaymentsPage() {
                 </td>
                 <td className="px-5 py-3.5 text-right">
                   <div className="inline-flex items-center gap-1.5">
-                    {enr.paymentStatus !== "paid" && <button type="button" disabled={busyId === enr.id} onClick={() => handleStatusChange(enr, "paid")} className="inline-flex items-center gap-1 rounded-lg bg-[var(--ok)] hover:opacity-90 px-2.5 py-1 text-xs font-semibold text-white">
+                    {enr.paymentStatus === "pending" && <button type="button" disabled={busyId === enr.id} onClick={() => handleStatusChange(enr, "paid")} className="inline-flex items-center gap-1 rounded-lg bg-[var(--ok)] hover:opacity-90 px-2.5 py-1 text-xs font-semibold text-white">
                       <CheckCircle2 className="h-3 w-3" />
                       Approve
                     </button>}
-                    {enr.paymentStatus === "paid" && <button type="button" disabled={busyId === enr.id} onClick={() => handleStatusChange(enr, "refunded")} className="inline-flex items-center gap-1 rounded-lg border border-[var(--bd)] px-2.5 py-1 text-xs font-semibold text-[var(--pr)] hover:bg-[var(--pr)]/10">
-                      <RotateCcw className="h-3 w-3" />
-                      Refund
+                    {enr.paymentStatus === "pending" && <button type="button" disabled={busyId === enr.id} onClick={() => handleStatusChange(enr, "rejected")} className="inline-flex items-center gap-1 rounded-lg border border-[var(--bd)] px-2.5 py-1 text-xs font-semibold text-[var(--pr)] hover:bg-[var(--pr)]/10">
+                      <XCircle className="h-3 w-3" />
+                      Reject
                     </button>}
                   </div>
                 </td>

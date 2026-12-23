@@ -1,13 +1,13 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { Formik } from "formik";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { api } from "../../api/client";
+import { useQueryClient } from "@tanstack/react-query";
+import { Loader2, ShoppingCart } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
+import { useCart } from "../../context/CartContext";
 import { useCourses, useMyCourses } from "../../hooks/useCourses";
 import { LV, CHS, CH } from "../../data/constants";
-import { enrollSchema } from "../../utils/validation";
 import { tkn } from "../../utils/format";
+import { getPaymentMethods, quoteCheckout, removeCourseFromCart, submitCheckout } from "../../services/lmsService";
 
 const THUMB_GRADIENTS = {
   ssc: "bg-[linear-gradient(135deg,#0f766e,#1d3fd6)]",
@@ -20,20 +20,63 @@ export function CourseDetailPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { user } = useAuth();
+  const { addToCart } = useCart();
   const { data: all = [] } = useCourses();
   const { data: mine } = useMyCourses();
 
   const [e, se] = useState("");
+  const [paymentMethods, setPaymentMethods] = useState([]);
+  const [paymentMethod, setPaymentMethod] = useState("");
+  const [paymentRef, setPaymentRef] = useState("");
+  const [quote, setQuote] = useState(null);
+  const [checkoutOpen, setCheckoutOpen] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
 
   const c = all.find((x) => String(x.id) === String(id));
-  const enrollMutation = useMutation({
-    mutationFn: (payload) => api("/enroll", "POST", payload),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["my"] });
-      navigate("/dashboard");
-    },
-    onError: (x) => se(x.message),
-  });
+  const selectedMethod = paymentMethods.find((method) => method.code === paymentMethod);
+  useEffect(() => {
+    getPaymentMethods().then((methods) => {
+      setPaymentMethods(methods);
+      setPaymentMethod(methods[0]?.code || "");
+    }).catch((error) => se(error.response?.data?.message || "পেমেন্ট অপশন লোড করা যায়নি।"));
+  }, []);
+
+  useEffect(() => {
+    if (!checkoutOpen || !c) return;
+    let active = true;
+    quoteCheckout([Number(c.id)]).then((result) => {
+      if (active) setQuote(result);
+    }).catch((error) => {
+      if (active) se(error.response?.data?.message || "কোর্সের মূল্য হিসাব করা যায়নি।");
+    });
+    return () => { active = false; };
+  }, [checkoutOpen, c?.id]);
+
+  const submitDirectPayment = async (event) => {
+    event.preventDefault();
+    se("");
+    if (!user) {
+      navigate("/login?from=" + encodeURIComponent("/course/" + c.id));
+      return;
+    }
+    if (!quote) return se("মূল্য হিসাব হওয়া পর্যন্ত অপেক্ষা করুন।");
+    if (quote.total > 0 && !paymentRef.trim()) return se("Transaction ID দিন।");
+    setSubmitting(true);
+    try {
+      await submitCheckout({
+        course_ids: [Number(c.id)],
+        method: quote.total === 0 ? "free" : selectedMethod?.code,
+        trx: quote.total === 0 ? undefined : paymentRef.trim(),
+      });
+      await removeCourseFromCart(Number(c.id)).catch(() => {});
+      await queryClient.invalidateQueries({ queryKey: ["my"] });
+      navigate("/student/courses");
+    } catch (error) {
+      se(error.response?.data?.message || "Payment submit করা যায়নি।");
+    } finally {
+      setSubmitting(false);
+    }
+  };
 
   if (!c) return null;
   const en = mine.courses.some((x) => String(x.id) === String(c.id));
@@ -105,52 +148,38 @@ export function CourseDetailPage() {
               MCQ পরীক্ষা দিন
             </button>
           ) : (
-            <Formik
-              initialValues={{ method: "bKash", trx: "" }}
-              validationSchema={enrollSchema}
-              onSubmit={(values) => {
-                se("");
-                enrollMutation.mutate({ course_id: c.id, ...values });
-              }}
-            >
-              {({ errors, touched, handleSubmit, handleChange, handleBlur, values }) => (
-                <form onSubmit={handleSubmit} noValidate>
-                  <select
-                    name="method"
-                    className="w-full px-[13px] py-[11px] mt-1.5 mb-3 rounded-[10px] border border-[var(--bd)] bg-[var(--bg)] text-[var(--tx)] font-inherit"
-                    value={values.method}
-                    onChange={handleChange}
-                    onBlur={handleBlur}
-                  >
-                    <option>bKash</option>
-                    <option>Nagad</option>
-                    <option>Card</option>
+            <div className="space-y-2">
+              <button type="button" onClick={() => addToCart(c)} className="w-full inline-flex items-center justify-center gap-2 rounded-[10px] border border-[var(--bd)] px-[18px] py-[9px] font-semibold text-[15px]">
+                <ShoppingCart size={17} /> কার্টে যোগ করুন
+              </button>
+              {!checkoutOpen ? (
+                <button type="button" onClick={() => { se(""); setCheckoutOpen(true); }} className="w-full bg-[var(--pr)] text-white border-0 rounded-[10px] px-[18px] py-[9px] font-semibold text-[15px] cursor-pointer">
+                  সরাসরি ভর্তি হন
+                </button>
+              ) : (
+                <form onSubmit={submitDirectPayment} className="space-y-2">
+                  <p className="text-xs text-[var(--mu)]">মোট: ৳{(quote?.total ?? c.price).toLocaleString()}</p>
+                  {quote?.discount_amount > 0 && <p className="text-xs text-[var(--ok)]">Discount: ৳{quote.discount_amount.toLocaleString()}</p>}
+                  <select value={paymentMethod} onChange={(event) => setPaymentMethod(event.target.value)} disabled={!paymentMethods.length} className="w-full px-[13px] py-[11px] rounded-[10px] border border-[var(--bd)] bg-[var(--bg)] text-[var(--tx)] disabled:opacity-60">
+                    <option value="">{paymentMethods.length ? "Payment method নির্বাচন করুন" : "কোনো payment method চালু নেই"}</option>
+                    {paymentMethods.map((method) => <option key={method.code} value={method.code}>{method.name}</option>)}
                   </select>
-                  <input
-                    name="trx"
-                    className="w-full px-[13px] py-[11px] mt-1.5 mb-3 rounded-[10px] border border-[var(--bd)] bg-[var(--bg)] text-[var(--tx)] font-inherit"
-                    placeholder="Transaction ID"
-                    value={values.trx}
-                    onChange={handleChange}
-                    onBlur={handleBlur}
-                  />
-                  {touched.trx && errors.trx && (
-                    <span className="block -mt-1.5 mb-2.5 text-[12.5px] font-medium text-[var(--pr)]">
-                      {errors.trx}
-                    </span>
-                  )}
-                  <button
-                    type="submit"
-                    className="w-full bg-[var(--pr)] text-white border-0 rounded-[10px] px-[18px] py-[9px] font-semibold text-[15px] cursor-pointer disabled:opacity-60"
-                    disabled={enrollMutation.isPending}
-                  >
-                    {enrollMutation.isPending
-                      ? "প্রসেস হচ্ছে..."
-                      : "পেমেন্ট করে ভর্তি হন"}
+                  {selectedMethod && <div className="rounded-lg border border-[var(--bd)] p-3 text-xs">
+                      <div className="flex items-center gap-2">
+                        {selectedMethod.logo_url && <img src={selectedMethod.logo_url} alt={selectedMethod.name} className="h-8 w-8 object-contain" />}
+                        <b>{selectedMethod.name} · {selectedMethod.account_type}</b>
+                      </div>
+                      <p className="mt-2 font-mono text-sm font-bold">{selectedMethod.account_number}</p>
+                      <p className="mt-1">{selectedMethod.instructions}</p>
+                    </div>}
+                  {!paymentMethods.length && <p className="text-xs text-[var(--pr)]">Admin এখনো কোনো payment method চালু করেননি।</p>}
+                  {quote?.total > 0 && <input value={paymentRef} onChange={(event) => setPaymentRef(event.target.value)} maxLength={100} placeholder="Transaction ID" className="w-full px-[13px] py-[11px] rounded-[10px] border border-[var(--bd)] bg-[var(--bg)] text-[var(--tx)]" />}
+                  <button type="submit" disabled={submitting || !quote || (quote.total > 0 && !selectedMethod)} className="w-full inline-flex items-center justify-center gap-2 bg-[var(--pr)] text-white border-0 rounded-[10px] px-[18px] py-[9px] font-semibold text-[15px] cursor-pointer disabled:opacity-60">
+                    {submitting && <Loader2 size={16} className="animate-spin" />}{submitting ? "প্রসেস হচ্ছে..." : "পেমেন্ট জমা দিন"}
                   </button>
                 </form>
               )}
-            </Formik>
+            </div>
           )}
           {e && <p className="text-[var(--pr)] text-sm min-h-[20px] mt-2">{e}</p>}
         </div>

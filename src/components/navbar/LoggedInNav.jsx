@@ -5,10 +5,12 @@ import { Sun, Moon } from "../Icons";
 import { UserMenu } from "./UserMenu";
 import logo from "/logo.png";
 import { BrandLogo } from "../BrandLogo";
+import { useCart } from "../../context/CartContext";
 
 export function LoggedInNav({ user, dk, tog, onLogout }) {
   const { pathname } = useLocation();
   const navigate = useNavigate();
+  const { items, openCart } = useCart();
 
   const { data: mine } = useMyCourses();
 
@@ -46,7 +48,7 @@ export function LoggedInNav({ user, dk, tog, onLogout }) {
 
   const learningPath = user.role === "admin" ? "/admin" : "/dashboard";
 
-  const enrolledCount = mine?.courses?.length || 0;
+  const enrolledCount = items?.length || 0;
   const resultsCount = mine?.results?.length || 0;
 
   const linkCls = (active) =>
@@ -213,7 +215,7 @@ export function LoggedInNav({ user, dk, tog, onLogout }) {
           <button
             type="button"
             className={iconBtn}
-            onClick={() => navigate(learningPath)}
+            onClick={openCart}
             aria-label="Enrolled courses"
             title="Enrolled courses"
           >
