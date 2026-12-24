@@ -67,7 +67,7 @@ export default function RegistrationForm() {
             </Link>
             <Link
               to="/register"
-              className="text-center py-2 px-3 rounded-[9px] text-sm font-semibold bg-[var(--cd)] text-[var(--tx)] shadow-[0_2px_8px_rgba(11,16,48,0.08)] transition-all"
+              className="text-center py-2 px-3 rounded-[9px] text-sm font-semibold bg-[var(--cd)] dark:bg-[var(--bd)] text-[var(--tx)] shadow-[0_2px_8px_rgba(11,16,48,0.08)] transition-all"
             >
               Register
             </Link>

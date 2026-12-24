@@ -69,7 +69,7 @@ export default function LoginForm() {
             .catch((error) =>
               errorToast(
                 error.response?.data?.message ||
-                "Failed to resend verification email.",
+                  "Failed to resend verification email.",
               ),
             );
 
@@ -85,7 +85,7 @@ export default function LoginForm() {
             >
               <Link
                 to="/login"
-                className="text-center py-2 px-3 rounded-[9px] text-sm font-semibold bg-[var(--cd)] text-[var(--tx)] shadow-[0_2px_8px_rgba(11,16,48,0.08)] transition-all"
+                className="text-center py-2 px-3 rounded-[9px] text-sm font-semibold bg-[var(--cd)] dark:bg-[var(--bd)] text-[var(--tx)] shadow-[0_2px_8px_rgba(11,16,48,0.08)] transition-all"
               >
                 Login
               </Link>
@@ -114,10 +114,11 @@ export default function LoginForm() {
                 Email address
               </label>
               <div
-                className={`flex items-center gap-2.5 px-3 rounded-[11px] border bg-[var(--bg)] text-[var(--mu)] transition-all focus-within:border-[var(--ac)] focus-within:shadow-[0_0_0_3px_rgba(29,63,214,0.14)] focus-within:text-[var(--ac)] ${touched.email && errors.email
+                className={`flex items-center gap-2.5 px-3 rounded-[11px] border bg-[var(--bg)] text-[var(--mu)] transition-all focus-within:border-[var(--ac)] focus-within:shadow-[0_0_0_3px_rgba(29,63,214,0.14)] focus-within:text-[var(--ac)] ${
+                  touched.email && errors.email
                     ? "border-[var(--pr)]"
                     : "border-[var(--bd)]"
-                  }`}
+                }`}
               >
                 <Mail size={16} />
                 <input
@@ -150,10 +151,11 @@ export default function LoginForm() {
                 Password
               </label>
               <div
-                className={`flex items-center gap-2.5 px-3 rounded-[11px] border bg-[var(--bg)] text-[var(--mu)] transition-all focus-within:border-[var(--ac)] focus-within:shadow-[0_0_0_3px_rgba(29,63,214,0.14)] focus-within:text-[var(--ac)] ${touched.password && errors.password
+                className={`flex items-center gap-2.5 px-3 rounded-[11px] border bg-[var(--bg)] text-[var(--mu)] transition-all focus-within:border-[var(--ac)] focus-within:shadow-[0_0_0_3px_rgba(29,63,214,0.14)] focus-within:text-[var(--ac)] ${
+                  touched.password && errors.password
                     ? "border-[var(--pr)]"
                     : "border-[var(--bd)]"
-                  }`}
+                }`}
               >
                 <Lock size={16} />
                 <input
@@ -186,21 +188,21 @@ export default function LoginForm() {
             </div>
 
             <div className="flex items-center justify-between gap-3 mb-5 text-sm">
-              <label className="flex items-center gap-2 cursor-pointer text-gray-600">
+              <label className="flex items-center gap-2 cursor-pointer text-muted">
                 <input
                   type="checkbox"
                   checked={values.rememberMe}
                   onChange={(e) =>
                     setFieldValue("rememberMe", e.target.checked)
                   }
-                  className="h-3 w-3 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500 text-sm"
+                  className="h-3 w-3 rounded border-gray-300 accent-[var(--ac)] text-indigo-600 focus:ring-indigo-500 text-sm"
                 />
                 <span>Remember me</span>
               </label>
 
               <Link
                 to="/forgot-password"
-                className="font-medium text-indigo-600 hover:text-indigo-700 transition-colors"
+                className="font-medium text-indigo-600 hover:text-indigo-700 dark:text-accent dark:hover:text-indigo-300 transition-colors"
               >
                 Forgot password?
               </Link>
@@ -216,7 +218,7 @@ export default function LoginForm() {
                   <button
                     type="button"
                     onClick={resendEmail}
-                    className="font-medium text-indigo-600 hover:text-indigo-700 transition-colors ml-auto cursor-pointer bg-transparent border-0"
+                    className="font-medium text-indigo-600 hover:text-indigo-700 dark:text-accent dark:hover:text-indigo-300 transition-colors ml-auto cursor-pointer bg-transparent border-0"
                   >
                     Resend Email
                   </button>
