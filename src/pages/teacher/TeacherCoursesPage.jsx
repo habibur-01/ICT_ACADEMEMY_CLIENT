@@ -4,6 +4,7 @@ import { BookOpen, Loader2, Pencil, Plus, X } from "lucide-react";
 import { CATALOG_COURSES } from "../../data/catalog";
 import { useAuth } from "../../context/AuthContext";
 import { createManagedCourse, fetchAllEnrollments, fetchManagedCourses, updateManagedCourse } from "../../services/lmsService";
+import { SelectField } from "../../components/ui";
 const EMPTY_FORM = {
   title: "",
   subtitle: "",
@@ -247,30 +248,38 @@ export function TeacherCoursesPage() {
             })} className="w-full rounded-lg border border-[var(--bd)] bg-[var(--bg)] px-3 py-2 text-sm text-[var(--tx)]" />
           </div>
           <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs font-semibold text-[var(--tx)] mb-1">Track</label>
-              <select value={form.track} onChange={(e) => setForm({
-                ...form,
-                track: e.target.value
-              })} className="w-full rounded-lg border border-[var(--bd)] bg-[var(--bg)] px-3 py-2 text-sm text-[var(--tx)]">
-                <option value="SSC">SSC</option>
-                <option value="HSC">HSC</option>
-                <option value="Admission">Admission</option>
-              </select>
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-[var(--tx)] mb-1">
-                Category
-              </label>
-              <select value={form.category} onChange={(e) => setForm({
-                ...form,
-                category: e.target.value
-              })} className="w-full rounded-lg border border-[var(--bd)] bg-[var(--bg)] px-3 py-2 text-sm text-[var(--tx)]">
-                <option value="Regular Batch">Regular Batch</option>
-                <option value="MCQ Exam">MCQ Exam</option>
-                <option value="Crash Course">Crash Course</option>
-              </select>
-            </div>
+            <SelectField
+              label="Track"
+              labelClassName="text-xs font-semibold text-[var(--tx)]"
+              value={form.track}
+              onChange={(val) =>
+                setForm({
+                  ...form,
+                  track: val,
+                })
+              }
+              options={[
+                { value: "SSC", label: "SSC" },
+                { value: "HSC", label: "HSC" },
+                { value: "Admission", label: "Admission" },
+              ]}
+            />
+            <SelectField
+              label="Category"
+              labelClassName="text-xs font-semibold text-[var(--tx)]"
+              value={form.category}
+              onChange={(val) =>
+                setForm({
+                  ...form,
+                  category: val,
+                })
+              }
+              options={[
+                { value: "Regular Batch", label: "Regular Batch" },
+                { value: "MCQ Exam", label: "MCQ Exam" },
+                { value: "Crash Course", label: "Crash Course" },
+              ]}
+            />
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>

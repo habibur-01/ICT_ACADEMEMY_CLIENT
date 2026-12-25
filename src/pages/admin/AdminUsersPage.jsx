@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Loader2, Search, ShieldCheck } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { assignUserRole, fetchAllUsers, updateUserTrack } from "../../services/lmsService";
+import { FormInput, SelectField } from "../../components/ui";
 export function AdminUsersPage() {
   const { user: currentUser } = useAuth();
   const [users, setUsers] = useState([]);
@@ -129,24 +130,43 @@ export function AdminUsersPage() {
 
     {/* Filters */}
     <div className="flex flex-wrap items-center gap-3 rounded-xl border border-[var(--bd)] bg-[var(--cd)] p-3.5">
-      <div className="relative flex-1 min-w-[220px]">
-        <Search className="h-4 w-4 text-[var(--mu)] absolute left-3 top-1/2 -translate-y-1/2" />
-        <input type="search" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} placeholder="Search name, email, or institution…" className="w-full rounded-lg border border-[var(--bd)] bg-[var(--bg)] pl-9 pr-3 py-2 text-sm text-[var(--tx)] placeholder:text-[var(--mu)] focus:outline-none focus:ring-2 focus:ring-[var(--ac)]/40" />
-      </div>
+      <FormInput
+        type="search"
+        icon={Search}
+        value={searchQuery}
+        onChange={(e) => setSearchQuery(e.target.value)}
+        placeholder="Search name, email, or institution…"
+        containerClassName="flex-1 min-w-[220px]"
+        className="h-10 rounded-lg"
+      />
 
-      <select value={roleFilter} onChange={(e) => setRoleFilter(e.target.value)} aria-label="Filter by role" className="rounded-lg border border-[var(--bd)] bg-[var(--bg)] px-3 py-2 text-xs font-semibold text-[var(--tx)]">
-        <option value="all">All Roles</option>
-        <option value="student">Students</option>
-        <option value="teacher">Teachers</option>
-        <option value="admin">Admins</option>
-      </select>
+      <SelectField
+        value={roleFilter}
+        onChange={setRoleFilter}
+        aria-label="Filter by role"
+        className="min-w-[130px]"
+        buttonClassName="py-2 text-xs font-semibold"
+        options={[
+          { value: "all", label: "All Roles" },
+          { value: "student", label: "Students" },
+          { value: "teacher", label: "Teachers" },
+          { value: "admin", label: "Admins" },
+        ]}
+      />
 
-      <select value={trackFilter} onChange={(e) => setTrackFilter(e.target.value)} aria-label="Filter by track" className="rounded-lg border border-[var(--bd)] bg-[var(--bg)] px-3 py-2 text-xs font-semibold text-[var(--tx)]">
-        <option value="all">All Tracks</option>
-        <option value="SSC">SSC</option>
-        <option value="HSC">HSC</option>
-        <option value="Admission">Admission</option>
-      </select>
+      <SelectField
+        value={trackFilter}
+        onChange={setTrackFilter}
+        aria-label="Filter by track"
+        className="min-w-[135px]"
+        buttonClassName="py-2 text-xs font-semibold"
+        options={[
+          { value: "all", label: "All Tracks" },
+          { value: "SSC", label: "SSC" },
+          { value: "HSC", label: "HSC" },
+          { value: "Admission", label: "Admission" },
+        ]}
+      />
     </div>
 
     {feedback && <div className={`rounded-lg border px-4 py-2.5 text-xs font-medium ${feedback.type === "ok" ? "bg-[var(--ok)]/10 border-[var(--ok)]/30 text-[var(--ok)]" : "bg-[var(--pr)]/10 border-[var(--pr)]/30 text-[var(--pr)]"}`}>
@@ -185,11 +205,19 @@ export function AdminUsersPage() {
               </td>
               <td className="px-4 py-3.5 text-xs text-[var(--mu)]">{u.email}</td>
               <td className="px-4 py-3.5">
-                <select value={u.track} disabled={updatingUid === u.uid} aria-label={`Track for ${u.displayName}`} onChange={(e) => handleTrackChange(u, e.target.value)} className="rounded-lg border border-[var(--bd)] bg-[var(--bg)] px-2 py-1 text-xs font-semibold text-[var(--tx)]">
-                  <option value="SSC">SSC</option>
-                  <option value="HSC">HSC</option>
-                  <option value="Admission">Admission</option>
-                </select>
+                <SelectField
+                  value={u.track}
+                  disabled={updatingUid === u.uid}
+                  aria-label={`Track for ${u.displayName}`}
+                  onChange={(val) => handleTrackChange(u, val)}
+                  className="min-w-[115px]"
+                  buttonClassName="py-1 text-xs font-semibold"
+                  options={[
+                    { value: "SSC", label: "SSC" },
+                    { value: "HSC", label: "HSC" },
+                    { value: "Admission", label: "Admission" },
+                  ]}
+                />
               </td>
               <td className="px-4 py-3.5">
                 <span className={`inline-block rounded-md border px-2 py-0.5 text-xs font-semibold capitalize ${roleColor(u.role)}`}>
@@ -199,11 +227,19 @@ export function AdminUsersPage() {
               <td className="px-5 py-3.5 text-right">
                 <div className="inline-flex items-center gap-2">
                   {updatingUid === u.uid && <Loader2 className="h-3.5 w-3.5 animate-spin text-[var(--ok)]" />}
-                  <select value={u.role} disabled={updatingUid === u.uid} aria-label={`Role for ${u.displayName}`} onChange={(e) => handleRoleChange(u, e.target.value)} className="rounded-lg border border-[var(--bd)] bg-[var(--bg)] px-2.5 py-1.5 text-xs font-semibold text-[var(--tx)]">
-                    <option value="student">Student</option>
-                    <option value="teacher">Teacher</option>
-                    <option value="admin">Admin</option>
-                  </select>
+                  <SelectField
+                    value={u.role}
+                    disabled={updatingUid === u.uid}
+                    aria-label={`Role for ${u.displayName}`}
+                    onChange={(val) => handleRoleChange(u, val)}
+                    className="min-w-[115px] text-left"
+                    buttonClassName="py-1.5 text-xs font-semibold"
+                    options={[
+                      { value: "student", label: "Student" },
+                      { value: "teacher", label: "Teacher" },
+                      { value: "admin", label: "Admin" },
+                    ]}
+                  />
                 </div>
               </td>
             </tr>;

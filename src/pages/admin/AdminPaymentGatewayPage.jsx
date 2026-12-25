@@ -3,6 +3,7 @@ import { CreditCard, Loader2, Save, ShieldCheck } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { logAdminActivity } from "../../services/adminExtendedService";
 import { getAdminPaymentMethods, savePaymentMethod } from "../../services/lmsService";
+import { SelectField } from "../../components/ui";
 const DEFAULT_GATEWAYS = [
 	{
 		id: "bkash",
@@ -161,16 +162,18 @@ export function AdminPaymentGatewayPage({ embedded = false }) {
 						<input type="text" value={gw.logoUrl} onChange={(e) => updateGatewayField(gw.id, "logoUrl", e.target.value)} placeholder="/payment-logos/bkash.png" className="w-full rounded-lg border border-[var(--bd)] bg-[var(--bg)] px-3 py-2 text-xs text-[var(--tx)]" />
 					</div>
 
-					<div>
-						<label className="block text-xs font-semibold text-[var(--tx)] mb-1">
-							Account Type
-						</label>
-						<select value={gw.accountType} onChange={(e) => updateGatewayField(gw.id, "accountType", e.target.value)} className="w-full rounded-lg border border-[var(--bd)] bg-[var(--bg)] px-3 py-2 text-xs text-[var(--tx)]">
-							<option value="merchant">Merchant</option>
-							<option value="personal">Personal</option>
-							<option value="agent">Agent</option>
-						</select>
-					</div>
+					<SelectField
+						label="Account Type"
+						labelClassName="text-xs font-semibold text-[var(--tx)]"
+						value={gw.accountType}
+						onChange={(val) => updateGatewayField(gw.id, "accountType", val)}
+						buttonClassName="py-2 text-xs"
+						options={[
+							{ value: "merchant", label: "Merchant" },
+							{ value: "personal", label: "Personal" },
+							{ value: "agent", label: "Agent" },
+						]}
+					/>
 				</div>
 
 				<div>

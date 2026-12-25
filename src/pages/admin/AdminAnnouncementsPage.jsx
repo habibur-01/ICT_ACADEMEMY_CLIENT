@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Eye, EyeOff, Loader2, Megaphone, Pencil, Plus, Trash2, X } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { createAnnouncement, deleteAnnouncement, fetchAnnouncements, logAdminActivity, updateAnnouncement } from "../../services/adminExtendedService";
+import { SelectField } from "../../components/ui";
 const DEFAULT_FORM = {
 	title: "",
 	message: "",
@@ -185,22 +186,24 @@ export function AdminAnnouncementsPage() {
 		message: e.target.value
 	})} placeholder="Write the full announcement message…" className="w-full rounded-lg border border-[var(--bd)] bg-[var(--bg)] px-3 py-2 text-sm text-[var(--tx)]" />
               <div className="grid grid-cols-2 gap-3">
-                <select value={form.audience} onChange={(e) => setForm({
-		...form,
-		audience: e.target.value
-	})} className="rounded-lg border border-[var(--bd)] bg-[var(--bg)] px-3 py-2 text-sm text-[var(--tx)]">
-                  <option value="all">All Users</option>
-                  <option value="student">Students</option>
-                  <option value="teacher">Teachers</option>
-                </select>
-                <select value={form.priority} onChange={(e) => setForm({
-		...form,
-		priority: e.target.value
-	})} className="rounded-lg border border-[var(--bd)] bg-[var(--bg)] px-3 py-2 text-sm text-[var(--tx)]">
-                  <option value="normal">Normal</option>
-                  <option value="important">Important</option>
-                  <option value="urgent">Urgent</option>
-                </select>
+                <SelectField
+                  value={form.audience}
+                  onChange={(val) => setForm({ ...form, audience: val })}
+                  options={[
+                    { value: "all", label: "All Users" },
+                    { value: "student", label: "Students" },
+                    { value: "teacher", label: "Teachers" },
+                  ]}
+                />
+                <SelectField
+                  value={form.priority}
+                  onChange={(val) => setForm({ ...form, priority: val })}
+                  options={[
+                    { value: "normal", label: "Normal" },
+                    { value: "important", label: "Important" },
+                    { value: "urgent", label: "Urgent" },
+                  ]}
+                />
               </div>
               <label className="flex items-center gap-2 text-xs font-semibold text-[var(--tx)] cursor-pointer">
                 <input type="checkbox" checked={form.isActive} onChange={(e) => setForm({

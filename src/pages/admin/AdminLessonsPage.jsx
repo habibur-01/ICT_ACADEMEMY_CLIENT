@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
 import { Eye, EyeOff, FileText, Loader2, Pencil, PlayCircle, Plus, Trash2, Video, X } from "lucide-react";
 import { createCourseLesson, deleteCourseLesson, fetchCourseLessons, fetchCourseModules, fetchManagedCourses, updateCourseLesson } from "../../services/lmsService";
+import { SelectField } from "../../components/ui";
 export function AdminLessonsPage() {
 	const [lessons, setLessons] = useState([]);
 	const [modules, setModules] = useState([]);
 	const [managedCourses, setManagedCourses] = useState([]);
 	const [courseFilter, setCourseFilter] = useState("all");
+	const [moduleFilter, setModuleFilter] = useState("all");
 	const [loading, setLoading] = useState(true);
 	const [saving, setSaving] = useState(false);
 	const [busyId, setBusyId] = useState(null);
@@ -49,14 +51,29 @@ export function AdminLessonsPage() {
 	})), [managedCourses]);
 	const courseTitleMap = useMemo(() => new Map(allCourseOptions.map((c) => [c.id, c.title])), [allCourseOptions]);
 	const availableModulesForForm = useMemo(() => modules.filter((m) => m.courseId === form.courseId), [modules, form.courseId]);
-	const filteredLessons = useMemo(() => lessons.filter((l) => courseFilter === "all" || l.courseId === courseFilter), [lessons, courseFilter]);
+	const filterModuleOptions = useMemo(
+		() => (courseFilter === "all" ? modules : modules.filter((m) => m.courseId === courseFilter)),
+		[modules, courseFilter]
+	);
+	const filteredLessons = useMemo(
+		() =>
+			lessons.filter(
+				(l) =>
+					(courseFilter === "all" || l.courseId === courseFilter) &&
+					(moduleFilter === "all" || String(l.moduleId) === String(moduleFilter))
+			),
+		[lessons, courseFilter, moduleFilter]
+	);
 	const openCreate = () => {
 		const defaultCourseId = courseFilter !== "all" ? courseFilter : allCourseOptions[0]?.id ?? "";
-		const firstMod = modules.find((m) => m.courseId === defaultCourseId);
+		const firstMod =
+			moduleFilter !== "all"
+				? modules.find((m) => String(m.id) === String(moduleFilter))
+				: modules.find((m) => m.courseId === defaultCourseId);
 		setEditingId(null);
 		setForm({
 			courseId: defaultCourseId,
-			moduleId: firstMod?.id ?? "general-module",
+			moduleId: firstMod?.id ?? "",
 			title: "",
 			type: "video",
 			durationMinutes: "30",
@@ -94,9 +111,16 @@ export function AdminLessonsPage() {
 			});
 			return;
 		}
-		const chosenMod = modules.find((m) => m.id === form.moduleId);
-		const moduleId = chosenMod ? chosenMod.id : "general-module";
-		const moduleTitle = chosenMod ? chosenMod.title : "General Module";
+		const chosenMod = modules.find((m) => String(m.id) === String(form.moduleId));
+		if (!chosenMod) {
+			setFeedback({
+				type: "err",
+				text: "Please select or create a module for this course first."
+			});
+			return;
+		}
+		const moduleId = chosenMod.id;
+		const moduleTitle = chosenMod.title;
 		const payload = {
 			courseId: form.courseId,
 			moduleId,
@@ -132,10 +156,10 @@ export function AdminLessonsPage() {
 				});
 			}
 			setModalOpen(false);
-		} catch {
+		} catch (err) {
 			setFeedback({
 				type: "err",
-				text: "Failed to save lesson. Please check fields and retry."
+				text: err?.response?.data?.message || err?.message || "Failed to save lesson. Please check fields and retry."
 			});
 		} finally {
 			setSaving(false);
@@ -201,12 +225,38 @@ export function AdminLessonsPage() {
 			</div>
 
 			<div className="flex flex-wrap items-center gap-2">
-				<select value={courseFilter} onChange={(e) => setCourseFilter(e.target.value)} aria-label="Filter by course" className="rounded-lg border border-[var(--bd)] bg-[var(--cd)] px-3 py-2 text-xs font-semibold text-[var(--tx)]">
-					<option value="all">All Courses</option>
-					{allCourseOptions.map((c) => <option key={c.id} value={c.id}>
-						{c.title}
-					</option>)}
-				</select>
+				<SelectField
+					value={courseFilter}
+					onChange={(val) => {
+						setCourseFilter(val);
+						setModuleFilter("all");
+					}}
+					searchable
+					searchPlaceholder="Search course..."
+					aria-label="Filter by course"
+					className="min-w-[200px]"
+					buttonClassName="py-2 text-xs font-semibold"
+					options={[
+						{ value: "all", label: "All Courses" },
+						...allCourseOptions.map((c) => ({ value: c.id, label: c.title })),
+					]}
+				/>
+				<SelectField
+					value={moduleFilter}
+					onChange={setModuleFilter}
+					searchable
+					searchPlaceholder="Search module..."
+					aria-label="Filter by module"
+					className="min-w-[200px]"
+					buttonClassName="py-2 text-xs font-semibold"
+					options={[
+						{ value: "all", label: "All Modules" },
+						...filterModuleOptions.map((m) => ({
+							value: m.id,
+							label: `${m.title}`,
+						})),
+					]}
+				/>
 				<button type="button" onClick={openCreate} className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--pr)] hover:opacity-90 px-4 py-2 text-xs font-semibold text-white">
 					<Plus className="h-4 w-4" />
 					New Lesson
@@ -310,33 +360,37 @@ export function AdminLessonsPage() {
 				</div>
 				<div className="p-5 space-y-3.5 max-h-[70vh] overflow-y-auto">
 					<div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-						<div>
-							<label className="block text-xs font-semibold text-[var(--tx)] mb-1">Course</label>
-							<select value={form.courseId} onChange={(e) => {
-								const nextCourseId = e.target.value;
+						<SelectField
+							label="Course"
+							labelClassName="text-xs font-semibold text-[var(--tx)]"
+							searchable
+							searchPlaceholder="Search course..."
+							disabled={Boolean(editingId)}
+							value={form.courseId}
+							onChange={(nextCourseId) => {
 								const firstMod = modules.find((m) => m.courseId === nextCourseId);
 								setForm({
 									...form,
 									courseId: nextCourseId,
-									moduleId: firstMod?.id ?? "general-module"
+									moduleId: firstMod?.id ?? ""
 								});
-							}} className="w-full rounded-lg border border-[var(--bd)] bg-[var(--bg)] px-3 py-2 text-sm text-[var(--tx)]">
-								{allCourseOptions.map((c) => <option key={c.id} value={c.id}>
-									{c.title}
-								</option>)}
-							</select>
-						</div>
-						<div>
-							<label className="block text-xs font-semibold text-[var(--tx)] mb-1">Module</label>
-							<select value={form.moduleId} onChange={(e) => setForm({
-								...form,
-								moduleId: e.target.value
-							})} className="w-full rounded-lg border border-[var(--bd)] bg-[var(--bg)] px-3 py-2 text-sm text-[var(--tx)]">
-								{availableModulesForForm.length === 0 ? <option value="general-module">General Module</option> : availableModulesForForm.map((m) => <option key={m.id} value={m.id}>
-									Module {m.order}: {m.title}
-								</option>)}
-							</select>
-						</div>
+							}}
+							options={allCourseOptions.map((c) => ({ value: c.id, label: c.title }))}
+						/>
+						<SelectField
+							label="Module"
+							labelClassName="text-xs font-semibold text-[var(--tx)]"
+							searchable
+							searchPlaceholder="Search module..."
+							disabled={Boolean(editingId) || availableModulesForForm.length === 0}
+							placeholder={availableModulesForForm.length === 0 ? "No modules in this course" : "Select a module"}
+							value={form.moduleId}
+							onChange={(val) => setForm({ ...form, moduleId: val })}
+							options={availableModulesForForm.map((m) => ({
+								value: m.id,
+								label: `Module ${m.order}: ${m.title}`,
+							}))}
+						/>
 					</div>
 
 					<div>
@@ -350,17 +404,17 @@ export function AdminLessonsPage() {
 					</div>
 
 					<div className="grid grid-cols-3 gap-3">
-						<div>
-							<label className="block text-xs font-semibold text-[var(--tx)] mb-1">Type</label>
-							<select value={form.type} onChange={(e) => setForm({
-								...form,
-								type: e.target.value
-							})} className="w-full rounded-lg border border-[var(--bd)] bg-[var(--bg)] px-3 py-2 text-sm text-[var(--tx)]">
-								<option value="video">Video</option>
-								<option value="live">Live</option>
-								<option value="note">Note</option>
-							</select>
-						</div>
+						<SelectField
+							label="Type"
+							labelClassName="text-xs font-semibold text-[var(--tx)]"
+							value={form.type}
+							onChange={(val) => setForm({ ...form, type: val })}
+							options={[
+								{ value: "video", label: "Video" },
+								{ value: "live", label: "Live" },
+								{ value: "note", label: "Note" },
+							]}
+						/>
 						<div>
 							<label className="block text-xs font-semibold text-[var(--tx)] mb-1">
 								Duration (min)

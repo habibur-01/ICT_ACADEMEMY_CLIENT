@@ -15,39 +15,78 @@ import {
 
 import { courseSchema } from "../../utils/validation";
 import { pick } from "../../utils/image";
+import { FormInput, SelectField } from "../ui";
 
-const initialValues = {
+const defaultValues = {
   title: "",
   level: "ssc",
   price: "",
-  teacher: "",
   about: "",
   minutes: "10",
   pass: "40",
+  category_id: "",
+  delivery_mode: "recorded",
   image: "",
 };
 
-export default function CourseForm({ onSubmit, isPending }) {
+export default function CourseForm({
+  initialData = null,
+  categories = [],
+  onSubmit,
+  onCancel,
+  isPending = false,
+}) {
   const fileRef = useRef(null);
+  const isEdit = Boolean(initialData);
+
+  const initialValues = initialData
+    ? {
+        title: initialData.title || "",
+        level: initialData.level || "ssc",
+        price: initialData.price ?? "",
+        about: initialData.about || "",
+        minutes: initialData.minutes ?? "10",
+        pass: initialData.pass ?? "40",
+        category_id: initialData.category_id ?? initialData.category?.id ?? "",
+        delivery_mode: initialData.delivery_mode || "recorded",
+        image: initialData.image || "",
+      }
+    : defaultValues;
 
   return (
     <Formik
       initialValues={initialValues}
+      enableReinitialize
       validationSchema={courseSchema}
       onSubmit={(values, { resetForm }) => {
-        onSubmit(values, {
-          onSuccess: () => resetForm(),
+        const payload = {
+          title: values.title.trim(),
+          level: values.level,
+          price: Math.round(Number(values.price)),
+          about: values.about.trim(),
+          minutes: Number(values.minutes),
+          pass: Number(values.pass),
+          delivery_mode: values.delivery_mode || "recorded",
+          image: values.image || "",
+          category_id: values.category_id ? Number(values.category_id) : null,
+        };
+
+        if (!isEdit && payload.category_id === null) {
+          delete payload.category_id;
+        }
+
+        onSubmit(payload, {
+          onSuccess: () => {
+            if (!isEdit) resetForm();
+          },
         });
       }}
     >
       {({
         values,
-        errors,
-        touched,
-        handleChange,
-        handleBlur,
         handleSubmit,
         setFieldValue,
+        resetForm,
       }) => {
         const fields = [
           {
@@ -62,12 +101,6 @@ export default function CourseForm({ onSubmit, isPending }) {
             placeholder: "Enter price in BDT",
             icon: IndianRupee,
             type: "number",
-          },
-          {
-            name: "teacher",
-            label: "Instructor",
-            placeholder: "Enter instructor name",
-            icon: UserRound,
           },
           {
             name: "minutes",
@@ -85,44 +118,25 @@ export default function CourseForm({ onSubmit, isPending }) {
           },
         ];
 
-        const Field = ({
-          name,
-          label,
-          placeholder,
-          icon: Icon,
-          type = "text",
-        }) => (
-          <div className="space-y-2">
-            <label className="text-sm font-semibold text-slate-700">
-              {label}
-            </label>
+        const levelOptions = [
+          { value: "ssc", label: "SSC" },
+          { value: "hsc", label: "HSC" },
+          { value: "adm", label: "Admission" },
+        ];
 
-            <div className="relative">
-              <Icon
-                size={18}
-                className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-slate-400"
-              />
+        const categoryOptions = [
+          { value: "", label: "Select Category (Optional)" },
+          ...categories.map((cat) => ({
+            value: cat.id,
+            label: cat.name,
+          })),
+        ];
 
-              <input
-                type={type}
-                name={name}
-                placeholder={placeholder}
-                value={values[name]}
-                onChange={handleChange}
-                onBlur={handleBlur}
-                className={`h-12 w-full rounded-xl border bg-slate-50 pl-11! pr-4 text-sm leading-normal text-slate-800 outline-none transition placeholder:text-slate-400 focus:bg-white focus:ring-4 ${
-                  touched[name] && errors[name]
-                    ? "border-red-400 focus:ring-red-100"
-                    : "border-slate-200 focus:border-indigo-500 focus:ring-indigo-100"
-                }`}
-              />
-            </div>
-
-            {touched[name] && errors[name] && (
-              <p className="text-xs font-medium text-red-500">{errors[name]}</p>
-            )}
-          </div>
-        );
+        const deliveryModeOptions = [
+          { value: "recorded", label: "Recorded" },
+          { value: "live", label: "Live" },
+          { value: "mixed", label: "Mixed" },
+        ];
 
         return (
           <form onSubmit={handleSubmit} noValidate>
@@ -136,10 +150,12 @@ export default function CourseForm({ onSubmit, isPending }) {
 
                   <div>
                     <h3 className="text-xl font-bold text-slate-800">
-                      Add New Course
+                      {isEdit ? "Edit Course" : "Add New Course"}
                     </h3>
                     <p className="mt-1 text-sm text-slate-500">
-                      Create and publish a new course for students.
+                      {isEdit
+                        ? "Update course details, pricing, and settings."
+                        : "Create and publish a new course for students."}
                     </p>
                   </div>
                 </div>
@@ -157,28 +173,28 @@ export default function CourseForm({ onSubmit, isPending }) {
 
                   <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
                     {fields.slice(0, 2).map((field) => (
-                      <Field key={field.name} {...field} />
+                      <FormInput key={field.name} {...field} />
                     ))}
 
-                    <Field {...fields[2]} />
+                    <SelectField
+                      name="level"
+                      label="Course Level"
+                      options={levelOptions}
+                    />
 
-                    <div className="space-y-2">
-                      <label className="text-sm font-semibold text-slate-700">
-                        Course Level
-                      </label>
+                    <SelectField
+                      name="category_id"
+                      label="Category"
+                      options={categoryOptions}
+                      searchable
+                      searchPlaceholder="Search category..."
+                    />
 
-                      <select
-                        name="level"
-                        value={values.level}
-                        onChange={handleChange}
-                        onBlur={handleBlur}
-                        className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3.5 text-sm font-medium text-slate-700 outline-none transition focus:border-indigo-500 focus:bg-white focus:ring-4 focus:ring-indigo-100"
-                      >
-                        <option value="ssc">SSC</option>
-                        <option value="hsc">HSC</option>
-                        <option value="adm">Admission</option>
-                      </select>
-                    </div>
+                    <SelectField
+                      name="delivery_mode"
+                      label="Delivery Mode"
+                      options={deliveryModeOptions}
+                    />
                   </div>
                 </section>
 
@@ -191,19 +207,13 @@ export default function CourseForm({ onSubmit, isPending }) {
                     </h4>
                   </div>
 
-                  <textarea
+                  <FormInput
+                    as="textarea"
                     name="about"
                     rows={4}
                     placeholder="Write a short description about this course..."
-                    value={values.about}
-                    onChange={handleChange}
-                    onBlur={handleBlur}
-                    className="w-full resize-none rounded-xl border border-slate-200 bg-slate-50 px-4 py-3.5 text-sm text-slate-700 outline-none transition placeholder:text-slate-400 focus:border-indigo-500 focus:bg-white focus:ring-4 focus:ring-indigo-100"
+                    className="resize-none"
                   />
-
-                  {touched.about && errors.about && (
-                    <p className="mt-1 text-xs text-red-500">{errors.about}</p>
-                  )}
                 </section>
 
                 {/* Exam Settings */}
@@ -214,8 +224,8 @@ export default function CourseForm({ onSubmit, isPending }) {
                   </div>
 
                   <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
-                    {fields.slice(3).map((field) => (
-                      <Field key={field.name} {...field} />
+                    {fields.slice(2).map((field) => (
+                      <FormInput key={field.name} {...field} />
                     ))}
                   </div>
                 </section>
@@ -298,11 +308,11 @@ export default function CourseForm({ onSubmit, isPending }) {
                     className="rounded-xl border border-slate-200 px-6 py-3 text-sm font-semibold text-slate-900! transition bg-slate-100! hover:bg-slate-50"
                     disabled={isPending}
                     onClick={() => {
-                      // Reset handled through resetForm
                       resetForm();
+                      onCancel?.();
                     }}
                   >
-                    Course Cancel
+                    {isEdit ? "Cancel Edit" : "Cancel"}
                   </button>
 
                   <button
@@ -313,12 +323,12 @@ export default function CourseForm({ onSubmit, isPending }) {
                     {isPending ? (
                       <>
                         <span className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
-                        Creating Course...
+                        {isEdit ? "Updating Course..." : "Creating Course..."}
                       </>
                     ) : (
                       <>
                         <BookOpen size={17} />
-                        Create Course
+                        {isEdit ? "Update Course" : "Create Course"}
                       </>
                     )}
                   </button>

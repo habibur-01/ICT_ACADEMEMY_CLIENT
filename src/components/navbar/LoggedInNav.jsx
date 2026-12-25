@@ -46,7 +46,7 @@ export function LoggedInNav({ user, dk, tog, onLogout }) {
     );
   };
 
-  const learningPath = user.role === "admin" ? "/admin" : "/dashboard";
+  const learningPath = user.role === "admin" ? "/admin" : "/student";
 
   const enrolledCount = items?.length || 0;
   const resultsCount = mine?.results?.length || 0;

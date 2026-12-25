@@ -2,41 +2,45 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowRight, BookOpen, CheckCircle2, ClipboardCheck, Loader2, MessageSquare, Video } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
-import { CATALOG_COURSES, DEFAULT_LIVE_CLASSES, getCourseById } from "../../data/catalog";
-import { fetchLiveClasses, fetchMyDoubts, fetchMyEnrollments, fetchMyTestAttempts } from "../../services/lmsService";
+import { api } from "../../api/client";
+
 export function StudentDashboard() {
   const { user, profile, authReady } = useAuth();
   const [loading, setLoading] = useState(true);
-  const [enrollments, setEnrollments] = useState([]);
-  const [attempts, setAttempts] = useState([]);
-  const [doubts, setDoubts] = useState([]);
-  const [liveClasses, setLiveClasses] = useState(DEFAULT_LIVE_CLASSES);
+  const [dashboard, setDashboard] = useState(null);
+
   useEffect(() => {
     if (!authReady || !user) return;
     let active = true;
     setLoading(true);
-    Promise.all([
-      fetchMyEnrollments(user.uid),
-      fetchMyTestAttempts(user.uid),
-      fetchMyDoubts(user.uid),
-      fetchLiveClasses().catch(() => [])
-    ]).then(([enr, att, dbt, live]) => {
-      if (!active) return;
-      setEnrollments(enr);
-      setAttempts(att);
-      setDoubts(dbt);
-      setLiveClasses([...live, ...DEFAULT_LIVE_CLASSES]);
-    }).finally(() => {
-      if (active) setLoading(false);
-    });
+    api
+      .get("/api/student/dashboard")
+      .then((res) => {
+        if (!active) return;
+        setDashboard(res.data?.data ?? res.data ?? null);
+      })
+      .catch(() => {
+        if (!active) return;
+        setDashboard(null);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
     return () => {
       active = false;
     };
   }, [authReady, user]);
-  const completedLessons = enrollments.reduce((sum, e) => sum + e.completedLessonsCount, 0);
-  const avgScore = attempts.length > 0 ? Math.round(attempts.reduce((sum, a) => sum + a.score / Math.max(1, a.totalMarks) * 100, 0) / attempts.length) : 0;
-  const openDoubts = doubts.filter((d) => d.status === "open").length;
-  const nextLive = liveClasses.find((c) => c.status === "live") ?? liveClasses[0];
+
+  const enrollments = dashboard?.enrollments ?? [];
+  const attempts = dashboard?.attempts ?? [];
+  const recommendedCourses = dashboard?.recommendedCourses ?? [];
+  const nextLive = dashboard?.nextLive ?? null;
+  const kpis = dashboard?.kpis ?? {};
+  const completedLessons = Number(kpis.completedLessons ?? 0);
+  const avgScore = Number(kpis.avgScore ?? 0);
+  const openDoubts = Number(kpis.openDoubts ?? 0);
+  const studentName =
+    dashboard?.student?.name || profile?.displayName || user?.name || "Student";
   if (loading) {
     return <div className="flex items-center justify-center py-24 text-slate-500 dark:text-slate-400">
       <Loader2 className="h-5 w-5 animate-spin mr-2 text-[#EE3B2B]" />
@@ -52,7 +56,7 @@ export function StudentDashboard() {
             Student Dashboard · {profile?.track ?? 'HSC'} Track
           </p>
           <h1 className="mt-1.5 text-2xl sm:text-3xl font-extrabold tracking-tight">
-            Welcome back, {profile?.displayName?.split(' ')[0] ?? 'Student'}
+            Welcome back, {studentName.split(" ")[0]}
           </h1>
           <p className="mt-2 max-w-xl text-sm text-slate-200 leading-relaxed">
             Pick up where you left off, join today’s live class, practice timed MCQs, or post a
@@ -149,10 +153,9 @@ export function StudentDashboard() {
           </div>
         </div> : <div className="space-y-3">
           {enrollments.map((enr) => {
-            const course = getCourseById(enr.courseId);
             return <div key={enr.id} className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111834] p-4">
               <div className="flex items-center gap-4 min-w-0">
-                <div className={`h-14 w-16 shrink-0 rounded-lg ${course?.gradientClass ?? "bg-indigo-700"} flex items-end p-2`}>
+                <div className="h-14 w-16 shrink-0 rounded-lg bg-indigo-700 flex items-end p-2">
                   <span className="text-[11px] font-bold text-white">{enr.track}</span>
                 </div>
                 <div className="min-w-0 flex-1">
@@ -178,12 +181,12 @@ export function StudentDashboard() {
         </div>}
 
         {/* Quick Preview of Recommended Courses */}
-        {enrollments.length < 2 && <div className="pt-2">
+        {enrollments.length < 2 && recommendedCourses.length > 0 && <div className="pt-2">
           <p className="text-xs font-semibold text-slate-500 dark:text-slate-400 mb-3">
-            Recommended for {profile?.track ?? "HSC"} students
+            Recommended courses
           </p>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            {CATALOG_COURSES.filter((c) => !enrollments.some((e) => e.courseId === c.id)).slice(0, 2).map((c) => <Link key={c.id} to={`/courses/${c.id}`} className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111834] p-4 hover:border-[#EE3B2B]/50 transition-colors">
+            {recommendedCourses.map((c) => <Link key={c.id} to={`/courses/${c.id}`} className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111834] p-4 hover:border-[#EE3B2B]/50 transition-colors">
               <p className="text-xs text-[#EE3B2B] font-semibold">
                 {c.track} · {c.price === 0 ? "Free" : `৳${c.price.toLocaleString()}`}
               </p>
@@ -191,7 +194,7 @@ export function StudentDashboard() {
                 {c.title}
               </p>
               <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                {c.lessonCount} lessons · {c.mcqCount} MCQs
+                {c.lessonCount} lessons
               </p>
             </Link>)}
           </div>
@@ -210,18 +213,48 @@ export function StudentDashboard() {
               Schedule
             </Link>
           </div>
-          {nextLive && <>
-            <h3 className="text-sm font-bold text-slate-900 dark:text-white leading-snug">
-              {nextLive.title}
-            </h3>
-            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-              {nextLive.instructorName} · {nextLive.scheduledDate} at {nextLive.startTime}
-            </p>
-            <a href={nextLive.meetingUrl} target="_blank" rel="noreferrer" className="mt-4 w-full inline-flex items-center justify-center gap-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 px-4 py-2 text-xs font-semibold text-white transition-colors">
-              Join Session
-              <ArrowRight className="h-3.5 w-3.5" />
-            </a>
-          </>}
+          {nextLive ? (() => {
+            const nowMs = Date.now();
+            const startMs = nextLive.starts_at ? new Date(nextLive.starts_at).getTime() : 0;
+            const endMs = startMs + Number(nextLive.duration || 60) * 60000;
+            const isJoinable =
+              nextLive.status === "live" ||
+              (startMs > 0 && nowMs >= startMs - 10 * 60000 && nowMs <= endMs);
+            return <>
+              <h3 className="text-sm font-bold text-slate-900 dark:text-white leading-snug">
+                {nextLive.title}
+              </h3>
+              <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                {nextLive.instructorName} · {nextLive.scheduledDate} at {nextLive.startTime}
+              </p>
+              {isJoinable ? (
+                <button
+                  onClick={async () => {
+                    try {
+                      const res = await api.post(`/api/live-classes/${nextLive.id}/join`);
+                      const url = res.data?.data?.zoom_url || nextLive.meetingUrl;
+                      if (url) window.open(url, "_blank", "noopener,noreferrer");
+                    } catch {
+                      if (nextLive.meetingUrl) window.open(nextLive.meetingUrl, "_blank", "noopener,noreferrer");
+                    }
+                  }}
+                  className="mt-4 w-full inline-flex items-center justify-center gap-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 px-4 py-2 text-xs font-semibold text-white transition-colors"
+                >
+                  Join Session
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </button>
+              ) : (
+                <button
+                  disabled
+                  className="mt-4 w-full inline-flex items-center justify-center gap-2 rounded-lg bg-slate-100 dark:bg-slate-800 px-4 py-2 text-xs font-semibold text-slate-500 cursor-not-allowed"
+                >
+                  Starts at {nextLive.startTime}
+                </button>
+              )}
+            </>;
+          })() : <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+            No upcoming live classes scheduled right now.
+          </p>}
         </div>
 
         <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111834] p-5">

@@ -9,6 +9,8 @@ import {
   questionSchema,
   instructorSchema,
 } from "../../utils/validation";
+import { SelectField } from "../../components/ui";
+} from "../../utils/validation";
 import { tkn } from "../../utils/format";
 import { pick } from "../../utils/image";
 
@@ -159,16 +161,14 @@ export function AdminPage() {
                       )}
                     </div>
                   ))}
-                  <select
+                  <SelectField
                     name="level"
-                    value={values.level}
-                    onChange={handleChange}
-                    onBlur={handleBlur}
-                  >
-                    <option value="ssc">SSC</option>
-                    <option value="hsc">HSC</option>
-                    <option value="adm">Admission</option>
-                  </select>
+                    options={[
+                      { value: "ssc", label: "SSC" },
+                      { value: "hsc", label: "HSC" },
+                      { value: "adm", label: "Admission" },
+                    ]}
+                  />
                   <input
                     type="file"
                     accept="image/*"
@@ -227,14 +227,18 @@ export function AdminPage() {
         )}
         {tab === "Exams" && (
           <>
-            <select value={cid} onChange={(e) => scid(e.target.value)}>
-              <option value="">Select course</option>
-              {all.map((x) => (
-                <option key={x.id} value={x.id}>
-                  {x.title}
-                </option>
-              ))}
-            </select>
+            <SelectField
+              value={cid}
+              onChange={scid}
+              searchable
+              searchPlaceholder="Search course..."
+              placeholder="Select course"
+              className="max-w-xs"
+              options={[
+                { value: "", label: "Select course" },
+                ...all.map((x) => ({ value: x.id, label: x.title })),
+              ]}
+            />
             {cid && (
               <>
                 <Formik
@@ -292,18 +296,13 @@ export function AdminPage() {
                           </div>
                         );
                       })}
-                      <select
+                      <SelectField
                         name="ans"
-                        value={values.ans}
-                        onChange={handleChange}
-                        onBlur={handleBlur}
-                      >
-                        {[0, 1, 2, 3].map((i) => (
-                          <option key={i} value={i}>
-                            Correct: Option {i + 1}
-                          </option>
-                        ))}
-                      </select>
+                        options={[0, 1, 2, 3].map((i) => ({
+                          value: String(i),
+                          label: `Correct: Option ${i + 1}`,
+                        }))}
+                      />
                       <button type="submit" disabled={addQuestion.isPending}>
                         {addQuestion.isPending ? "Adding..." : "Add question"}
                       </button>

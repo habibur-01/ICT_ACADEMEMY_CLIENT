@@ -3,6 +3,7 @@ import { BookOpen, Download, ExternalLink, FileText, Folder, Loader2 } from "luc
 import { CATALOG_COURSES } from "../../data/catalog";
 import { COURSE_RESOURCES, COURSE_TUTORIALS, downloadResourceFile } from "../../data/learningMaterials";
 import { fetchCourseLessons } from "../../services/lmsService";
+import { SelectField } from "../../components/ui";
 export function TeacherMaterialsPage() {
   const [courseFilter, setCourseFilter] = useState("all");
   const [activeTab, setActiveTab] = useState("resources");
@@ -34,12 +35,19 @@ export function TeacherMaterialsPage() {
         </p>
       </div>
 
-      <select value={courseFilter} onChange={(e) => setCourseFilter(e.target.value)} aria-label="Filter materials by course" className="rounded-lg border border-[var(--bd)] bg-[var(--cd)] px-3 py-2 text-xs font-semibold text-[var(--tx)]">
-        <option value="all">All Courses</option>
-        {CATALOG_COURSES.map((c) => <option key={c.id} value={c.id}>
-          {c.title}
-        </option>)}
-      </select>
+      <SelectField
+        value={courseFilter}
+        onChange={setCourseFilter}
+        searchable
+        searchPlaceholder="Search course..."
+        aria-label="Filter materials by course"
+        className="min-w-[210px]"
+        buttonClassName="py-2 text-xs font-semibold"
+        options={[
+          { value: "all", label: "All Courses" },
+          ...CATALOG_COURSES.map((c) => ({ value: c.id, label: c.title })),
+        ]}
+      />
     </div>
 
     <div className="flex flex-wrap items-center gap-2">

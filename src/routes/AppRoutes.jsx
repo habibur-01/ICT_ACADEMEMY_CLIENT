@@ -34,6 +34,8 @@ import { StudentAttendancePage } from "../pages/student/StudentAttendancePage";
 import { StudentResourcesPage } from "../pages/student/StudentResourcesPage";
 import { LiveClassesPage } from "../pages/student/LiveClassesPage";
 import { StudentTestsPage } from "../pages/student/StudentTestsPage";
+import { StudentAssignmentsPage } from "../pages/student/StudentAssignmentsPage";
+import { StudentDiscussionsPage } from "../pages/student/StudentDiscussionsPage";
 import { TestRunnerPage } from "../pages/student/TestRunnerPage";
 import { DoubtsPage } from "../pages/student/DoubtsPage";
 import { StudentFeesPage } from "../pages/student/StudentFeesPage";
@@ -48,6 +50,7 @@ import { TeacherStudentsPage } from "../pages/teacher/TeacherStudentsPage";
 import { TeacherMaterialsPage } from "../pages/teacher/TeacherMaterialsPage";
 import { TeacherModulesLessonsPage } from "../pages/teacher/TeacherModulesLessonsPage";
 import { TeacherExamsPage } from "../pages/teacher/TeacherExamsPage";
+import { TeacherAssignmentsPage } from "../pages/teacher/TeacherAssignmentsPage";
 import { AdminAssignmentsPage } from "../pages/admin/AdminAssignmentsPage";
 import { TeacherLiveClassesPage } from "../pages/teacher/TeacherLiveClassesPage";
 import { TeacherResultsPage } from "../pages/teacher/TeacherResultsPage";
@@ -62,6 +65,7 @@ import { TeacherMcqBankPage } from "../pages/teacher/TeacherMcqBankPage";
 import AdminEnrollments from "../pages/admin/AdminEnrollments";
 import AdminOverviewPage from "../pages/admin/AdminOverviewPage";
 import AdminCoursesPage from "../pages/admin/AdminCoursesPage";
+import AdminBatchesPage from "../pages/admin/AdminBatchesPage";
 import AdminExamsPage from "../pages/admin/AdminExamsPage";
 import AdminTeamPage from "../pages/admin/AdminTeamPage";
 import AdminStudentsPage from "../pages/admin/AdminStudentsPage";
@@ -72,6 +76,7 @@ import { AdminLessonsPage } from "../pages/admin/AdminLessonsPage";
 import { AdminQuestionsPage } from "../pages/admin/AdminQuestionsPage";
 import { AdminExamResultsPage } from "../pages/admin/AdminExamResultsPage";
 import { AdminInstructorsPage } from "../pages/admin/AdminInstructorsPage";
+import AdminInstructorAssignmentsPage from "../pages/admin/AdminInstructorAssignmentsPage";
 import { AdminCertificatesPage } from "../pages/admin/AdminCertificatesPage";
 import { AdminPaymentsPage } from "../pages/admin/AdminPaymentsPage";
 import { AdminCouponsPage } from "../pages/admin/AdminCouponsPage";
@@ -138,7 +143,9 @@ export function AppRoutes() {
         <Route path="live-classes" element={<LiveClassesPage />} />
         <Route path="tests" element={<StudentTestsPage />} />
         <Route path="tests/:testId" element={<TestRunnerPage />} />
+        <Route path="assignments" element={<StudentAssignmentsPage />} />
         <Route path="doubts" element={<DoubtsPage />} />
+        <Route path="discussions" element={<StudentDiscussionsPage />} />
         <Route path="fees" element={<StudentFeesPage />} />
         <Route path="certificates" element={<StudentCertificatesPage />} />
         <Route path="progress" element={<StudentProgressPage />} />
@@ -161,10 +168,14 @@ export function AppRoutes() {
         <Route path="materials" element={<TeacherMaterialsPage />} />
         {/* ACADEMIC MANAGEMENT */}
         <Route path="modules-lessons" element={<TeacherModulesLessonsPage />} />
-        <Route path="exams" element={<TeacherExamsPage />} />
-        <Route path="assignments" element={<AdminAssignmentsPage />} />
+        <Route path="exams" element={<TeacherExamsPage mode="overview" />} />
+        <Route path="exams/create" element={<TeacherExamsPage mode="create" />} />
+        <Route path="exams/questions" element={<TeacherExamsPage mode="questions" />} />
+        <Route path="exams/attempts" element={<TeacherExamsPage mode="attempts" />} />
+        <Route path="exams/evaluate" element={<TeacherExamsPage mode="evaluate" />} />
+        <Route path="assignments" element={<TeacherAssignmentsPage />} />
         <Route path="live-classes" element={<TeacherLiveClassesPage />} />
-        <Route path="results" element={<TeacherResultsPage />} />
+        <Route path="results" element={<TeacherExamsPage mode="results" />} />
         {/* COMMUNICATION */}
         <Route path="announcements" element={<TeacherAnnouncementsPage />} />
         <Route path="messages" element={<TeacherDoubtsPage />} />
@@ -189,19 +200,27 @@ export function AppRoutes() {
       >
         <Route index element={<AdminOverviewPage />} />
         <Route path="courses" element={<AdminCoursesPage />} />
+        <Route path="courses/batches" element={<AdminBatchesPage />} />
         <Route path="courses/categories" element={<AdminCategoriesPage />} />
         <Route path="courses/modules" element={<AdminModulesPage />} />
         <Route path="courses/lessons" element={<AdminLessonsPage />} />
-        <Route path="exams" element={<AdminExamsPage />} />
-        <Route path="exams/questions" element={<AdminQuestionsPage />} />
-        <Route path="exams/results" element={<AdminExamResultsPage />} />
+        <Route path="exams" element={<AdminExamsPage mode="overview" />} />
+        <Route path="exams/all" element={<AdminExamsPage mode="all" />} />
+        <Route path="exams/create" element={<AdminExamsPage mode="create" />} />
+        <Route path="exams/questions" element={<AdminExamsPage mode="questions" />} />
+        <Route path="exams/attempts" element={<AdminExamsPage mode="attempts" />} />
+        <Route path="exams/results" element={<AdminExamsPage mode="results" />} />
         <Route path="team" element={<AdminTeamPage />} />
         <Route path="students" element={<AdminStudentsPage />} />
         <Route path="messages" element={<AdminMessagesPage />} />
         <Route path="students/enrollments" element={<AdminEnrollments />} />
         {/* Main Menu Direct Routes */}
         <Route path="instructors" element={<AdminInstructorsPage />} />
-        <Route path="assignments" element={<AdminAssignmentsPage />} />
+        <Route
+          path="instructors/assignments"
+          element={<AdminInstructorAssignmentsPage />}
+        />
+        <Route path="assignments" element={<TeacherAssignmentsPage />} />
         <Route path="certificates" element={<AdminCertificatesPage />} />
         {/* Management Direct Routes */}
         <Route path="payments" element={<AdminPaymentsPage />} />

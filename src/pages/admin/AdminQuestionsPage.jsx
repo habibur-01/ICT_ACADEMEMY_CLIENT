@@ -3,6 +3,7 @@ import { CheckCircle2, Loader2, Pencil, Plus, Trash2, X } from "lucide-react";
 import { CATALOG_TESTS } from "../../data/catalog";
 import { useAuth } from "../../context/AuthContext";
 import { createCustomQuestion, deleteCustomQuestion, fetchCustomQuestions, fetchManagedExams, updateCustomQuestion } from "../../services/lmsService";
+import { SelectField } from "../../components/ui";
 const DEFAULT_FORM = {
 	testId: CATALOG_TESTS[0].id,
 	track: CATALOG_TESTS[0].track,
@@ -180,12 +181,19 @@ export function AdminQuestionsPage() {
 			</div>
 
 			<div className="flex flex-wrap items-center gap-2">
-				<select value={testFilter} onChange={(e) => setTestFilter(e.target.value)} aria-label="Filter by exam" className="rounded-lg border border-[var(--bd)] bg-[var(--cd)] px-3 py-2 text-xs font-semibold text-[var(--tx)]">
-					<option value="all">All Exams</option>
-					{testOptions.map((t) => <option key={t.id} value={t.id}>
-						{t.title}
-					</option>)}
-				</select>
+				<SelectField
+					value={testFilter}
+					onChange={setTestFilter}
+					searchable
+					searchPlaceholder="Search exam..."
+					aria-label="Filter by exam"
+					className="min-w-[200px]"
+					buttonClassName="py-2 text-xs font-semibold"
+					options={[
+						{ value: "all", label: "All Exams" },
+						...testOptions.map((t) => ({ value: t.id, label: t.title })),
+					]}
+				/>
 				<button type="button" onClick={openCreate} className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--pr)] hover:opacity-90 px-4 py-2 text-xs font-semibold text-white">
 					<Plus className="h-4 w-4" />
 					Add Question
@@ -259,34 +267,33 @@ export function AdminQuestionsPage() {
 				</div>
 				<div className="p-5 space-y-3.5 max-h-[70vh] overflow-y-auto">
 					{!editingId && <div className="grid grid-cols-2 gap-3">
-						<div>
-							<label className="block text-xs font-semibold text-[var(--tx)] mb-1">Exam</label>
-							<select value={form.testId} onChange={(e) => {
-								const found = testOptions.find((t) => t.id === e.target.value);
+						<SelectField
+							label="Exam"
+							labelClassName="text-xs font-semibold text-[var(--tx)]"
+							searchable
+							searchPlaceholder="Search exam..."
+							value={form.testId}
+							onChange={(val) => {
+								const found = testOptions.find((t) => t.id === val);
 								setForm({
 									...form,
-									testId: e.target.value,
+									testId: val,
 									track: found?.track ?? form.track
 								});
-							}} className="w-full rounded-lg border border-[var(--bd)] bg-[var(--bg)] px-3 py-2 text-sm text-[var(--tx)]">
-								{testOptions.map((t) => <option key={t.id} value={t.id}>
-									{t.title}
-								</option>)}
-							</select>
-						</div>
-						<div>
-							<label className="block text-xs font-semibold text-[var(--tx)] mb-1">
-								Track
-							</label>
-							<select value={form.track} onChange={(e) => setForm({
-								...form,
-								track: e.target.value
-							})} className="w-full rounded-lg border border-[var(--bd)] bg-[var(--bg)] px-3 py-2 text-sm text-[var(--tx)]">
-								<option value="SSC">SSC</option>
-								<option value="HSC">HSC</option>
-								<option value="Admission">Admission</option>
-							</select>
-						</div>
+							}}
+							options={testOptions.map((t) => ({ value: t.id, label: t.title }))}
+						/>
+						<SelectField
+							label="Track"
+							labelClassName="text-xs font-semibold text-[var(--tx)]"
+							value={form.track}
+							onChange={(val) => setForm({ ...form, track: val })}
+							options={[
+								{ value: "SSC", label: "SSC" },
+								{ value: "HSC", label: "HSC" },
+								{ value: "Admission", label: "Admission" },
+							]}
+						/>
 					</div>}
 
 					<div>
@@ -318,20 +325,18 @@ export function AdminQuestionsPage() {
 						})} placeholder="Option D" className="rounded-lg border border-[var(--bd)] bg-[var(--bg)] px-3 py-2 text-sm text-[var(--tx)]" />
 					</div>
 
-					<div>
-						<label className="block text-xs font-semibold text-[var(--tx)] mb-1">
-							Correct Answer
-						</label>
-						<select value={form.correctIndex} onChange={(e) => setForm({
-							...form,
-							correctIndex: e.target.value
-						})} className="w-full rounded-lg border border-[var(--bd)] bg-[var(--bg)] px-3 py-2 text-sm text-[var(--tx)]">
-							<option value="0">Option A</option>
-							<option value="1">Option B</option>
-							<option value="2">Option C</option>
-							<option value="3">Option D</option>
-						</select>
-					</div>
+					<SelectField
+						label="Correct Answer"
+						labelClassName="text-xs font-semibold text-[var(--tx)]"
+						value={form.correctIndex}
+						onChange={(val) => setForm({ ...form, correctIndex: val })}
+						options={[
+							{ value: "0", label: "Option A" },
+							{ value: "1", label: "Option B" },
+							{ value: "2", label: "Option C" },
+							{ value: "3", label: "Option D" },
+						]}
+					/>
 
 					<div>
 						<label className="block text-xs font-semibold text-[var(--tx)] mb-1">

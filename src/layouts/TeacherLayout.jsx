@@ -1,7 +1,9 @@
-import { useState } from 'react';
-import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   BookOpen,
+  ChevronDown,
+  ChevronRight,
   ExternalLink,
   LogOut,
   Menu,
@@ -21,7 +23,39 @@ export function TeacherLayout() {
   const { theme, toggleTheme } = useTheme();
   const { profile, logout } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
   const [sidebarOpen, setSidebarOpen] = useState(false);
+
+  const isGroupMatch = (group) =>
+    group.matchPaths?.some(
+      (path) => location.pathname === path || location.pathname.startsWith(`${path}/`)
+    );
+
+  const [openGroups, setOpenGroups] = useState(() => {
+    const initial = {};
+    TEACHER_SECTIONS?.forEach((section) => {
+      section.items.forEach((item) => {
+        if (item.type === 'group') {
+          initial[item.key] = isGroupMatch(item);
+        }
+      });
+    });
+    return initial;
+  });
+
+  useEffect(() => {
+    TEACHER_SECTIONS?.forEach((section) => {
+      section.items.forEach((item) => {
+        if (item.type === 'group' && isGroupMatch(item)) {
+          setOpenGroups((prev) => (prev[item.key] ? prev : { ...prev, [item.key]: true }));
+        }
+      });
+    });
+  }, [location.pathname]);
+
+  const toggleGroup = (key) => {
+    setOpenGroups((prev) => ({ ...prev, [key]: !prev[key] }));
+  };
 
   return (
     <div className="flex h-screen w-full overflow-hidden bg-bg text-text">
@@ -63,6 +97,54 @@ export function TeacherLayout() {
               <div className="space-y-0.5">
                 {section.items.map((item) => {
                   const Icon = item.icon;
+                  if (item.type === 'group') {
+                    const isOpen = Boolean(openGroups[item.key]);
+                    const active = isGroupMatch(item);
+                    return (
+                      <div key={item.key}>
+                        <button
+                          type="button"
+                          onClick={() => toggleGroup(item.key)}
+                          className={`flex w-full items-center justify-between rounded-lg px-3 py-2.5 text-sm font-semibold transition-colors ${
+                            active
+                              ? 'bg-white/15 text-white'
+                              : 'text-slate-100 hover:bg-white/10 hover:text-white'
+                          }`}
+                        >
+                          <span className="flex items-center gap-3 whitespace-nowrap">
+                            <Icon className="h-4 w-4 shrink-0 opacity-90" />
+                            <span>{item.label}</span>
+                          </span>
+                          {isOpen ? (
+                            <ChevronDown className="h-4 w-4 shrink-0 opacity-80" />
+                          ) : (
+                            <ChevronRight className="h-4 w-4 shrink-0 opacity-80" />
+                          )}
+                        </button>
+                        {isOpen && (
+                          <div className="mt-1 ml-4 space-y-0.5 border-l border-white/15 pl-3">
+                            {item.children.map((child) => (
+                              <NavLink
+                                key={child.to}
+                                to={child.to}
+                                end={child.end}
+                                onClick={() => setSidebarOpen(false)}
+                                className={({ isActive }) =>
+                                  `block rounded-md px-2.5 py-2 text-xs font-medium transition-colors ${
+                                    isActive
+                                      ? 'bg-[var(--pr)] text-white'
+                                      : 'text-slate-300 hover:bg-white/10 hover:text-white'
+                                  }`
+                                }
+                              >
+                                {child.label}
+                              </NavLink>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  }
                   return (
                     <NavLink
                       key={item.to}

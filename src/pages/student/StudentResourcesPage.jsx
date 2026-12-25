@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { BookOpen, Download, Eye, FileText, PlayCircle, X } from "lucide-react";
 import { CATALOG_COURSES } from "../../data/catalog";
 import { COURSE_RESOURCES, COURSE_TUTORIALS, downloadResourceFile } from "../../data/learningMaterials";
+import { SelectField } from "../../components/ui";
 export function StudentResourcesPage() {
   const [courseFilter, setCourseFilter] = useState("all");
   const [activeTab, setActiveTab] = useState("tutorials");
@@ -27,12 +28,20 @@ export function StudentResourcesPage() {
         </p>
       </div>
 
-      <select value={courseFilter} onChange={(e) => setCourseFilter(e.target.value)} className="rounded-lg border border-[var(--bd)] bg-[var(--cd)] px-3.5 py-2.5 text-sm font-medium text-[var(--tx)]">
-        <option value="all">All Courses</option>
-        {CATALOG_COURSES.map((c) => <option key={c.id} value={c.id}>
-          {c.title}
-        </option>)}
-      </select>
+      <SelectField
+        value={courseFilter}
+        onChange={setCourseFilter}
+        searchable
+        searchPlaceholder="Search course..."
+        className="min-w-[220px]"
+        options={[
+          { value: "all", label: "All Courses" },
+          ...CATALOG_COURSES.map((c) => ({
+            value: c.id,
+            label: c.title,
+          })),
+        ]}
+      />
     </div>
 
     {/* Tab Switcher */}

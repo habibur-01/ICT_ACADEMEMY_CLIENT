@@ -8,126 +8,157 @@ import {
   BookOpen,
   CheckCircle2,
   Clock,
+  Pencil,
 } from "lucide-react";
-
-const INITIAL_STUDENTS = [
-  { id: 1, name: "Rafiq Hasan", email: "rafiq@example.com" },
-  { id: 2, name: "Nusrat Jahan", email: "nusrat@example.com" },
-  { id: 3, name: "Tanvir Ahmed", email: "tanvir@example.com" },
-  { id: 4, name: "Sadia Islam", email: "sadia@example.com" },
-];
-
-const INITIAL_COURSES = [
-  { id: 101, title: "HSC ICT Complete Course" },
-  { id: 102, title: "Web Development Basics" },
-  { id: 103, title: "C Programming Mastery" },
-];
-
-const INITIAL_ENROLLMENTS = [
-  {
-    id: 1,
-    studentId: 1,
-    studentName: "Rafiq Hasan",
-    email: "rafiq@example.com",
-    courseId: 101,
-    courseTitle: "HSC ICT Complete Course",
-    status: "active",
-    enrolledAt: "2026-12-10",
-  },
-  {
-    id: 2,
-    studentId: 2,
-    studentName: "Nusrat Jahan",
-    email: "nusrat@example.com",
-    courseId: 102,
-    courseTitle: "Web Development Basics",
-    status: "pending",
-    enrolledAt: "2026-12-15",
-  },
-];
+import { useAdminEnrollments } from "../../hooks/admin/useAdminEnrollments";
+import { useAdminStudents } from "../../hooks/admin/useAdminStudents";
+import { useAdminCourses } from "../../hooks/admin/useAdminCourses";
+import { FormInput, SelectField } from "../../components/ui";
+import { confirmAction } from "../../utils/alert";
 
 export default function AdminEnrollments() {
-  const [enrollments, setEnrollments] = useState(INITIAL_ENROLLMENTS);
-  const [students] = useState(INITIAL_STUDENTS);
-  const [courses] = useState(INITIAL_COURSES);
-
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
+  const [courseFilter, setCourseFilter] = useState("all");
+
+  const apiFilters = useMemo(() => {
+    const next = {};
+    if (statusFilter !== "all") next.status = statusFilter;
+    if (courseFilter !== "all") next.course_id = courseFilter;
+    return next;
+  }, [statusFilter, courseFilter]);
+
+  const {
+    enrollmentsQuery,
+    createEnrollment,
+    updateEnrollment,
+    deleteEnrollment,
+  } = useAdminEnrollments(apiFilters);
+  const { studentsQuery } = useAdminStudents();
+  const { coursesQuery } = useAdminCourses();
+
+  const enrollments = Array.isArray(enrollmentsQuery.data)
+    ? enrollmentsQuery.data
+    : [];
+  const students = Array.isArray(studentsQuery.data) ? studentsQuery.data : [];
+  const courses = Array.isArray(coursesQuery.data) ? coursesQuery.data : [];
+
   const [modalOpen, setModalOpen] = useState(false);
+  const [editingEnrollment, setEditingEnrollment] = useState(null);
 
   const [studentId, setStudentId] = useState("");
   const [courseId, setCourseId] = useState("");
   const [status, setStatus] = useState("active");
-  const [error, setError] = useState("");
+  const [formError, setFormError] = useState("");
 
   const filteredEnrollments = useMemo(() => {
     const q = search.trim().toLowerCase();
     return enrollments.filter((item) => {
+      const studentName = item.student?.name || "";
+      const studentEmail = item.student?.email || "";
+      const courseTitle = item.course?.title || "";
       const matchesStatus =
         statusFilter === "all" || item.status === statusFilter;
+      const matchesCourse =
+        courseFilter === "all" ||
+        String(item.course_id) === String(courseFilter);
       const matchesQuery =
         !q ||
-        item.studentName.toLowerCase().includes(q) ||
-        item.email.toLowerCase().includes(q) ||
-        item.courseTitle.toLowerCase().includes(q);
-      return matchesStatus && matchesQuery;
+        studentName.toLowerCase().includes(q) ||
+        studentEmail.toLowerCase().includes(q) ||
+        courseTitle.toLowerCase().includes(q);
+      return matchesStatus && matchesCourse && matchesQuery;
     });
-  }, [enrollments, search, statusFilter]);
+  }, [enrollments, search, statusFilter, courseFilter]);
 
   const activeCount = enrollments.filter((e) => e.status === "active").length;
   const pendingCount = enrollments.filter((e) => e.status === "pending").length;
 
-  const openModal = () => {
+  const openCreateModal = () => {
+    setEditingEnrollment(null);
     setStudentId("");
     setCourseId("");
     setStatus("active");
-    setError("");
+    setFormError("");
     setModalOpen(true);
   };
 
-  const handleEnroll = (e) => {
+  const openEditModal = (item) => {
+    setEditingEnrollment(item);
+    setStudentId(String(item.user_id || ""));
+    setCourseId(String(item.course_id || ""));
+    setStatus(item.status || "active");
+    setFormError("");
+    setModalOpen(true);
+  };
+
+  const handleSubmit = (e) => {
     e.preventDefault();
-    setError("");
+    setFormError("");
+
+    const cId = Number(courseId);
+    if (editingEnrollment) {
+      if (!cId) {
+        setFormError("Please select a course.");
+        return;
+      }
+      updateEnrollment.mutate(
+        {
+          id: editingEnrollment.id,
+          data: { course_id: cId, status },
+        },
+        {
+          onSuccess: () => {
+            setModalOpen(false);
+            setEditingEnrollment(null);
+          },
+        }
+      );
+      return;
+    }
 
     const sId = Number(studentId);
-    const cId = Number(courseId);
-
     if (!sId || !cId) {
-      setError("Student ar Course duitai select korun.");
+      setFormError("Please select both a student and a course.");
       return;
     }
 
-    const exists = enrollments.some(
-      (item) => item.studentId === sId && item.courseId === cId
+    createEnrollment.mutate(
+      { user_id: sId, course_id: cId, status },
+      {
+        onSuccess: () => {
+          setModalOpen(false);
+        },
+      }
     );
-    if (exists) {
-      setError("Ei student already ei course-e enrolled ache.");
-      return;
+  };
+
+  const handleDelete = async (item) => {
+    const studentName = item.student?.name || item.student?.email || "this student";
+    const courseTitle = item.course?.title || `Course #${item.course_id}`;
+    const res = await confirmAction({
+      title: `Remove enrollment?`,
+      text: `Remove ${studentName} from "${courseTitle}"?`,
+      confirmButtonText: "Remove",
+    });
+    if (res.isConfirmed) {
+      deleteEnrollment.mutate(item.id);
     }
-
-    const student = students.find((s) => s.id === sId);
-    const course = courses.find((c) => c.id === cId);
-
-    const newEnrollment = {
-      id: Date.now(),
-      studentId: sId,
-      studentName: student.name,
-      email: student.email,
-      courseId: cId,
-      courseTitle: course.title,
-      status,
-      enrolledAt: new Date().toISOString().slice(0, 10),
-    };
-
-    // TODO: API call -> await api.post("/admin/enrollments", { user_id: sId, course_id: cId, status });
-    setEnrollments((prev) => [newEnrollment, ...prev]);
-    setModalOpen(false);
   };
 
-  const handleDelete = (id) => {
-    // TODO: API call -> await api.delete(`/admin/enrollments/${id}`);
-    setEnrollments((prev) => prev.filter((item) => item.id !== id));
-  };
+  const isSaving = createEnrollment.isPending || updateEnrollment.isPending;
+
+  if (enrollmentsQuery.isLoading) {
+    return <div className="p-6 text-sm text-gray-500">Loading enrollments...</div>;
+  }
+
+  if (enrollmentsQuery.isError) {
+    return (
+      <div className="p-6 text-sm text-red-500">
+        {enrollmentsQuery.error?.message || "Failed to load enrollments."}
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-full bg-bg p-4 text-text sm:p-6">
@@ -138,14 +169,14 @@ export default function AdminEnrollments() {
             Enrollments
           </h1>
           <p className="text-sm text-muted">
-            Student-der course-e enroll korun ebong enrollment manage korun.
+            Enroll students into courses, update course/status, or remove enrollments.
           </p>
         </div>
 
         <button
           type="button"
-          onClick={openModal}
-          className="inline-flex items-center justify-center gap-2 rounded-lg bg-accent px-4 py-2.5 text-sm font-semibold text-white transition hover:opacity-90"
+          onClick={openCreateModal}
+          className="inline-flex items-center justify-center gap-2 rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700"
         >
           <Plus size={18} />
           <span>Enroll Student</span>
@@ -187,49 +218,67 @@ export default function AdminEnrollments() {
 
       {/* Filter Toolbar */}
       <div className="mb-4 flex flex-col gap-3 rounded-xl border border-border bg-card p-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex flex-1 items-center gap-2 rounded-lg border border-border bg-bg px-3 py-2 sm:max-w-sm">
-          <Search size={17} className="shrink-0 text-muted" />
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Student, email, ba course search..."
-            className="w-full bg-transparent text-sm text-text outline-none placeholder:text-muted"
+        <FormInput
+          type="text"
+          icon={Search}
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder="Search student, email, or course..."
+          containerClassName="flex-1 sm:max-w-sm"
+          className="h-10 rounded-lg"
+        />
+
+        <div className="flex flex-wrap items-center gap-3">
+          <SelectField
+            value={courseFilter}
+            onChange={setCourseFilter}
+            searchable
+            searchPlaceholder="Search course..."
+            className="min-w-[200px]"
+            options={[
+              { value: "all", label: "All Courses" },
+              ...courses.map((c) => ({
+                value: String(c.id),
+                label: c.title,
+              })),
+            ]}
+          />
+
+          <SelectField
+            value={statusFilter}
+            onChange={setStatusFilter}
+            className="min-w-[140px]"
+            options={[
+              { value: "all", label: "All Status" },
+              { value: "active", label: "Active" },
+              { value: "pending", label: "Pending" },
+            ]}
           />
         </div>
-
-        <select
-          value={statusFilter}
-          onChange={(e) => setStatusFilter(e.target.value)}
-          className="rounded-lg border border-border bg-bg px-3 py-2 text-sm text-text outline-none focus:border-accent"
-        >
-          <option value="all">All Status</option>
-          <option value="active">Active</option>
-          <option value="pending">Pending</option>
-        </select>
       </div>
 
       {/* Table */}
       <div className="overflow-hidden rounded-xl border border-border bg-card">
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[680px] border-collapse text-left text-sm">
+          <table className="w-full min-w-[720px] border-collapse text-left text-sm">
             <thead>
               <tr className="border-b border-border bg-bg/60 text-xs uppercase tracking-wide text-muted">
                 <th className="px-4 py-3 font-semibold">Student</th>
                 <th className="px-4 py-3 font-semibold">Course</th>
+                <th className="px-4 py-3 font-semibold">Method</th>
                 <th className="px-4 py-3 font-semibold">Status</th>
                 <th className="px-4 py-3 font-semibold">Enrolled Date</th>
-                <th className="px-4 py-3 text-right font-semibold">Action</th>
+                <th className="px-4 py-3 text-right font-semibold">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
               {filteredEnrollments.length === 0 ? (
                 <tr>
                   <td
-                    colSpan={5}
+                    colSpan={6}
                     className="px-4 py-10 text-center text-sm text-muted"
                   >
-                    Kono enrollment pawa jayni.
+                    No enrollments found.
                   </td>
                 </tr>
               ) : (
@@ -237,38 +286,56 @@ export default function AdminEnrollments() {
                   <tr key={item.id} className="transition hover:bg-bg/50">
                     <td className="px-4 py-3.5">
                       <p className="font-semibold text-text">
-                        {item.studentName}
+                        {item.student?.name || `Student #${item.user_id}`}
                       </p>
-                      <p className="text-xs text-muted">{item.email}</p>
+                      <p className="text-xs text-muted">
+                        {item.student?.email || "—"}
+                      </p>
                     </td>
                     <td className="px-4 py-3.5">
                       <div className="flex items-center gap-2 text-text">
                         <BookOpen size={15} className="shrink-0 text-accent" />
-                        <span>{item.courseTitle}</span>
+                        <span>{item.course?.title || `Course #${item.course_id}`}</span>
                       </div>
+                    </td>
+                    <td className="px-4 py-3.5 text-xs uppercase text-muted">
+                      {item.method || "admin"}
+                      {item.trx ? ` · ${item.trx}` : ""}
                     </td>
                     <td className="px-4 py-3.5">
                       <span
-                        className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold capitalize ${item.status === "active"
+                        className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold capitalize ${
+                          item.status === "active"
                             ? "bg-ok/15 text-ok"
                             : "bg-primary/15 text-primary"
-                          }`}
+                        }`}
                       >
                         {item.status}
                       </span>
                     </td>
                     <td className="px-4 py-3.5 text-muted">
-                      {item.enrolledAt}
+                      {item.at ? new Date(item.at).toISOString().slice(0, 10) : "—"}
                     </td>
                     <td className="px-4 py-3.5 text-right">
-                      <button
-                        type="button"
-                        onClick={() => handleDelete(item.id)}
-                        title="Remove enrollment"
-                        className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-muted transition hover:bg-primary/10 hover:text-primary"
-                      >
-                        <Trash2 size={16} />
-                      </button>
+                      <div className="inline-flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => openEditModal(item)}
+                          title="Edit enrollment"
+                          className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-muted transition hover:bg-indigo-50 hover:text-indigo-600"
+                        >
+                          <Pencil size={15} />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDelete(item)}
+                          disabled={deleteEnrollment.isPending}
+                          title="Remove enrollment"
+                          className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-muted transition hover:bg-primary/10 hover:text-primary disabled:opacity-50"
+                        >
+                          <Trash2 size={16} />
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))
@@ -278,15 +345,20 @@ export default function AdminEnrollments() {
         </div>
       </div>
 
-      {/* Enroll Modal */}
+      {/* Enroll / Edit Modal */}
       {modalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
           <div className="w-full max-w-md rounded-2xl border border-border bg-card shadow-xl">
             <div className="flex items-center justify-between border-b border-border px-5 py-4">
-              <h2 className="text-lg font-bold text-text">Enroll Student</h2>
+              <h2 className="text-lg font-bold text-text">
+                {editingEnrollment ? "Update Enrollment" : "Enroll Student"}
+              </h2>
               <button
                 type="button"
-                onClick={() => setModalOpen(false)}
+                onClick={() => {
+                  setModalOpen(false);
+                  setEditingEnrollment(null);
+                }}
                 aria-label="Close modal"
                 className="rounded-lg p-1 text-muted transition hover:bg-bg hover:text-text"
               >
@@ -294,76 +366,85 @@ export default function AdminEnrollments() {
               </button>
             </div>
 
-            <form onSubmit={handleEnroll} className="space-y-4 p-5">
-              {error && (
+            <form onSubmit={handleSubmit} className="space-y-4 p-5">
+              {formError && (
                 <div className="rounded-lg border border-primary/30 bg-primary/10 px-3 py-2 text-sm text-primary">
-                  {error}
+                  {formError}
                 </div>
               )}
 
-              <div>
-                <label className="mb-1.5 block text-sm font-medium text-text">
-                  Select Student
-                </label>
-                <select
+              {editingEnrollment ? (
+                <div className="rounded-lg border border-border bg-bg/60 px-3 py-2.5 text-sm">
+                  <p className="text-xs text-muted">Student</p>
+                  <p className="font-semibold text-text">
+                    {editingEnrollment.student?.name || `Student #${editingEnrollment.user_id}`}
+                    {editingEnrollment.student?.email
+                      ? ` (${editingEnrollment.student.email})`
+                      : ""}
+                  </p>
+                </div>
+              ) : (
+                <SelectField
+                  label="Select Student"
+                  labelClassName="text-sm font-medium text-text"
+                  searchable
+                  searchPlaceholder="Search student..."
+                  placeholder="-- Choose a student --"
                   value={studentId}
-                  onChange={(e) => setStudentId(e.target.value)}
-                  className="w-full rounded-lg border border-border bg-bg px-3 py-2.5 text-sm text-text outline-none focus:border-accent"
-                >
-                  <option value="">-- Choose a student --</option>
-                  {students.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.name} ({s.email})
-                    </option>
-                  ))}
-                </select>
-              </div>
+                  onChange={setStudentId}
+                  options={students.map((s) => ({
+                    value: String(s.id),
+                    label: `${s.name} (${s.email})`,
+                  }))}
+                />
+              )}
 
-              <div>
-                <label className="mb-1.5 block text-sm font-medium text-text">
-                  Select Course
-                </label>
-                <select
-                  value={courseId}
-                  onChange={(e) => setCourseId(e.target.value)}
-                  className="w-full rounded-lg border border-border bg-bg px-3 py-2.5 text-sm text-text outline-none focus:border-accent"
-                >
-                  <option value="">-- Choose a course --</option>
-                  {courses.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.title}
-                    </option>
-                  ))}
-                </select>
-              </div>
+              <SelectField
+                label="Select Course"
+                labelClassName="text-sm font-medium text-text"
+                searchable
+                searchPlaceholder="Search course..."
+                placeholder="-- Choose a course --"
+                value={courseId}
+                onChange={setCourseId}
+                options={courses.map((c) => ({
+                  value: String(c.id),
+                  label: c.title,
+                }))}
+              />
 
-              <div>
-                <label className="mb-1.5 block text-sm font-medium text-text">
-                  Status
-                </label>
-                <select
-                  value={status}
-                  onChange={(e) => setStatus(e.target.value)}
-                  className="w-full rounded-lg border border-border bg-bg px-3 py-2.5 text-sm text-text outline-none focus:border-accent"
-                >
-                  <option value="active">Active</option>
-                  <option value="pending">Pending</option>
-                </select>
-              </div>
+              <SelectField
+                label="Status"
+                labelClassName="text-sm font-medium text-text"
+                value={status}
+                onChange={setStatus}
+                options={[
+                  { value: "active", label: "Active" },
+                  { value: "pending", label: "Pending" },
+                ]}
+              />
 
               <div className="flex items-center justify-end gap-2.5 pt-2">
                 <button
                   type="button"
-                  onClick={() => setModalOpen(false)}
+                  onClick={() => {
+                    setModalOpen(false);
+                    setEditingEnrollment(null);
+                  }}
                   className="rounded-lg border border-border px-4 py-2 text-sm font-medium text-text transition hover:bg-bg"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-white transition hover:opacity-90"
+                  disabled={isSaving}
+                  className="rounded-lg bg-indigo-600 px-5 py-2 text-sm font-semibold text-white transition hover:bg-indigo-700 disabled:opacity-60"
                 >
-                  Enroll Now
+                  {isSaving
+                    ? "Saving..."
+                    : editingEnrollment
+                      ? "Update Enrollment"
+                      : "Enroll Now"}
                 </button>
               </div>
             </form>

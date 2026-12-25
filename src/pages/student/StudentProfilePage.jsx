@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { CheckCircle2, Loader2, Save } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
+import { FormInput, SelectField } from "../../components/ui";
 export function StudentProfilePage() {
   const { user, profile, updateProfileDetails, sendVerification } = useAuth();
   const [displayName, setDisplayName] = useState(profile?.displayName ?? "");
@@ -77,30 +78,37 @@ export function StudentProfilePage() {
         <input type="text" value={displayName} maxLength={80} onChange={(e) => setDisplayName(e.target.value)} className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#182246] px-3.5 py-2.5 text-sm text-slate-900 dark:text-white" />
       </div>
 
-      <div>
-        <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1.5">
-          Primary ICT Track
-        </label>
-        <select value={track} onChange={(e) => setTrack(e.target.value)} className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#182246] px-3.5 py-2.5 text-sm text-slate-900 dark:text-white">
-          <option value="SSC">SSC ICT (Class 9–10)</option>
-          <option value="HSC">HSC ICT (2027 & 2028)</option>
-          <option value="Admission">Admission ICT</option>
-        </select>
-      </div>
+      <SelectField
+        label="Primary ICT Track"
+        labelClassName="text-xs font-medium text-slate-600 dark:text-slate-300"
+        value={track}
+        onChange={setTrack}
+        options={[
+          { value: "SSC", label: "SSC ICT (Class 9–10)" },
+          { value: "HSC", label: "HSC ICT (2027 & 2028)" },
+          { value: "Admission", label: "Admission ICT" },
+        ]}
+      />
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <div>
-          <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1.5">
-            School / College
-          </label>
-          <input type="text" value={institution} maxLength={120} onChange={(e) => setInstitution(e.target.value)} placeholder="e.g. Dhaka College" className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#182246] px-3.5 py-2.5 text-sm text-slate-900 dark:text-white" />
-        </div>
-        <div>
-          <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1.5">
-            Phone Number
-          </label>
-          <input type="tel" value={phone} maxLength={24} onChange={(e) => setPhone(e.target.value)} placeholder="017XX-XXXXXX" className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#182246] px-3.5 py-2.5 text-sm text-slate-900 dark:text-white" />
-        </div>
+        <FormInput
+          label="School / College"
+          labelClassName="text-xs font-medium text-slate-600 dark:text-slate-300"
+          type="text"
+          value={institution}
+          maxLength={120}
+          onChange={(e) => setInstitution(e.target.value)}
+          placeholder="e.g. Dhaka College"
+        />
+        <FormInput
+          label="Phone Number"
+          labelClassName="text-xs font-medium text-slate-600 dark:text-slate-300"
+          type="tel"
+          value={phone}
+          maxLength={24}
+          onChange={(e) => setPhone(e.target.value)}
+          placeholder="017XX-XXXXXX"
+        />
       </div>
 
       {error && <p className="text-xs font-medium text-red-600 dark:text-red-400">{error}</p>}

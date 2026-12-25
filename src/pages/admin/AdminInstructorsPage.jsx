@@ -3,6 +3,7 @@ import { GraduationCap, Loader2, Search, UserPlus } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { assignUserRole, fetchAllUsers, updateUserTrack } from "../../services/lmsService";
 import { logAdminActivity } from "../../services/adminExtendedService";
+import { FormInput, SelectField } from "../../components/ui";
 export function AdminInstructorsPage() {
 	const { user: currentUser, profile } = useAuth();
 	const [users, setUsers] = useState([]);
@@ -119,12 +120,19 @@ export function AdminInstructorsPage() {
 				<UserPlus className="h-4 w-4 text-[var(--ac)]" />
 				Promote Account to Instructor:
 			</div>
-			<select value={selectedStudentUid} onChange={(e) => setSelectedStudentUid(e.target.value)} className="flex-1 min-w-[220px] rounded-lg border border-[var(--bd)] bg-[var(--bg)] px-3 py-2 text-xs text-[var(--tx)]">
-				<option value="">Select a student account…</option>
-				{studentCandidates.map((st) => <option key={st.uid} value={st.uid}>
-					{st.displayName} ({st.email}) — {st.track}
-				</option>)}
-			</select>
+			<SelectField
+				value={selectedStudentUid}
+				onChange={setSelectedStudentUid}
+				searchable
+				searchPlaceholder="Search student..."
+				placeholder="Select a student account…"
+				className="flex-1 min-w-[220px]"
+				buttonClassName="py-2 text-xs"
+				options={studentCandidates.map((st) => ({
+					value: st.uid,
+					label: `${st.displayName} (${st.email}) — ${st.track}`,
+				}))}
+			/>
 			<button type="button" disabled={!selectedStudentUid || !!busyUid} onClick={handlePromote} className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--ac)] hover:opacity-90 disabled:opacity-50 px-4 py-2 text-xs font-semibold text-white">
 				Promote to Teacher
 			</button>
@@ -135,10 +143,15 @@ export function AdminInstructorsPage() {
 		</div>}
 
 		{/* Search */}
-		<div className="relative max-w-sm">
-			<Search className="h-4 w-4 text-[var(--mu)] absolute left-3 top-1/2 -translate-y-1/2" />
-			<input type="search" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} placeholder="Search instructors…" className="w-full rounded-lg border border-[var(--bd)] bg-[var(--cd)] pl-9 pr-3 py-2 text-sm text-[var(--tx)] placeholder:text-[var(--mu)]" />
-		</div>
+		<FormInput
+			type="search"
+			icon={Search}
+			value={searchQuery}
+			onChange={(e) => setSearchQuery(e.target.value)}
+			placeholder="Search instructors…"
+			containerClassName="max-w-sm"
+			className="h-10 rounded-lg"
+		/>
 
 		{loading ? <div className="flex items-center gap-2 py-12 text-sm text-[var(--mu)]">
 			<Loader2 className="h-4 w-4 animate-spin text-[var(--ok)]" />
@@ -169,11 +182,18 @@ export function AdminInstructorsPage() {
 							</span>
 						</td>
 						<td className="px-4 py-3.5">
-							<select value={inst.track} disabled={busyUid === inst.uid} onChange={(e) => handleTrackChange(inst, e.target.value)} className="rounded-lg border border-[var(--bd)] bg-[var(--bg)] px-2.5 py-1 text-xs font-semibold text-[var(--tx)]">
-								<option value="SSC">SSC</option>
-								<option value="HSC">HSC</option>
-								<option value="Admission">Admission</option>
-							</select>
+							<SelectField
+								value={inst.track}
+								disabled={busyUid === inst.uid}
+								onChange={(val) => handleTrackChange(inst, val)}
+								className="min-w-[115px]"
+								buttonClassName="py-1 text-xs font-semibold"
+								options={[
+									{ value: "SSC", label: "SSC" },
+									{ value: "HSC", label: "HSC" },
+									{ value: "Admission", label: "Admission" },
+								]}
+							/>
 						</td>
 						<td className="px-5 py-3.5 text-right">
 							{inst.role === "teacher" ? <button type="button" disabled={busyUid === inst.uid} onClick={() => handleRevertToStudent(inst)} className="rounded-lg border border-[var(--bd)] px-3 py-1 text-xs font-semibold text-[var(--pr)] hover:bg-[var(--pr)]/10">

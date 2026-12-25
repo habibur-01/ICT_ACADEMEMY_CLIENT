@@ -4,6 +4,7 @@ import { CheckCircle2, ShoppingCart, Trash2, X, ArrowRight, Loader2 } from 'luci
 import { getPaymentMethods, quoteCheckout, submitCheckout } from '../services/lmsService';
 import { useCart } from '../context/CartContext';
 import { useAuth } from '../context/AuthContext';
+import { FormInput, SelectField } from './ui';
 
 export function CartDrawer() {
   const { items, isOpen, closeCart, removeFromCart, clearCart, cartError } =
@@ -15,6 +16,7 @@ export function CartDrawer() {
   const [paymentMethods, setPaymentMethods] = useState([]);
   const [couponInput, setCouponInput] = useState('');
   const [couponCode, setCouponCode] = useState('');
+  const [couponError, setCouponError] = useState('');
   const [quote, setQuote] = useState(null);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState (null);
@@ -39,12 +41,19 @@ export function CartDrawer() {
       return;
     }
     let active = true;
+    setCouponError('');
+    setError(null);
     quoteCheckout(items.map((item) => Number(item.courseId)), couponCode || undefined)
       .then((result) => { if (active) setQuote(result); })
       .catch((err) => {
-        if (active) {
+        if (!active) return;
+        const msg = err.response?.data?.message || 'Could not calculate the cart total.';
+        if (couponCode) {
+          setCouponError(msg);
+          setCouponCode('');
+        } else {
           setQuote(null);
-          setError(err.response?.data?.message || 'Could not calculate the cart total.');
+          setError(msg);
         }
       });
     return () => { active = false; };
@@ -180,11 +189,18 @@ export function CartDrawer() {
           <div className="border-t border-slate-200 dark:border-slate-800 p-6 space-y-4 bg-white dark:bg-[#0E142D]">
             {quote?.total > 0 && (
               <div className="space-y-3">
-                <label className="block text-xs font-medium text-slate-600 dark:text-slate-300">Payment method</label>
-                <select value={paymentMethod} onChange={(event) => setPaymentMethod(event.target.value)} disabled={!paymentMethods.length} className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#141C3B] px-3 py-2.5 text-sm text-slate-900 dark:text-white disabled:opacity-60">
-                  <option value="">{paymentMethods.length ? 'Select payment method' : 'No payment methods available'}</option>
-                  {paymentMethods.map((method) => <option key={method.code} value={method.code}>{method.name}</option>)}
-                </select>
+                <SelectField
+                  label="Payment method"
+                  labelClassName="text-xs font-medium text-slate-600 dark:text-slate-300"
+                  value={paymentMethod}
+                  onChange={setPaymentMethod}
+                  disabled={!paymentMethods.length}
+                  placeholder={paymentMethods.length ? 'Select payment method' : 'No payment methods available'}
+                  options={paymentMethods.map((method) => ({
+                    value: method.code,
+                    label: method.name,
+                  }))}
+                />
                 {selectedMethod && <div className="rounded-lg bg-slate-50 dark:bg-[#141C3B] p-3 text-xs text-slate-600 dark:text-slate-300">
                   <div className="flex items-center gap-2">
                     {selectedMethod.logo_url && <img src={selectedMethod.logo_url} alt={selectedMethod.name} className="h-8 w-8 object-contain" />}
@@ -197,40 +213,98 @@ export function CartDrawer() {
             )}
             {quote?.total > 0 && (
               <div>
-                <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1.5">Payment transaction ID</label>
-                <input
+                <FormInput
+                  label="Payment transaction ID"
+                  labelClassName="text-xs font-medium text-slate-600 dark:text-slate-300"
                   type="text"
                   value={paymentRef}
                   onChange={(e) => setPaymentRef(e.target.value)}
                   maxLength={64}
                   placeholder="Enter transaction ID"
-                  className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#141C3B] px-3 py-2 text-sm text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#EE3B2B]/40"
+                  helperText="Enrollment stays pending until admin verifies your payment."
                 />
-                <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
-                  Enrollment stays pending until admin verifies your payment.
-                </p>
               </div>
             )}
 
             {quote?.total > 0 && paymentMethods.length === 0 && <p className="text-xs text-red-600 dark:text-red-400">No payment methods are enabled. Please contact the administrator.</p>}
-            <div className="space-y-1.5 text-sm">
-              {quote?.discount_amount > 0 && (
-                <div className="flex justify-between text-emerald-600 dark:text-emerald-400">
-                  <span>Coupon discount</span>
-                  <span className="tabular-nums">-৳{quote.discount_amount.toLocaleString()}</span>
+            <div className="space-y-2.5 text-sm">
+              <div className="flex gap-2">
+                <input
+                  value={couponInput}
+                  onChange={(e) => setCouponInput(e.target.value.toUpperCase())}
+                  placeholder="Enter coupon code"
+                  className="min-w-0 flex-1 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#141C3B] px-3 py-2 text-sm uppercase text-slate-900 dark:text-white"
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCouponError('');
+                    setCouponCode(couponInput.trim().toUpperCase());
+                  }}
+                  disabled={!couponInput.trim()}
+                  className="rounded-lg border border-slate-300 dark:border-slate-700 px-3.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-50"
+                >
+                  Apply
+                </button>
+                {couponCode && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCouponCode('');
+                      setCouponInput('');
+                      setCouponError('');
+                    }}
+                    className="px-2 text-xs font-semibold text-red-500 hover:underline"
+                  >
+                    Remove
+                  </button>
+                )}
+              </div>
+
+              {couponError && (
+                <p className="text-xs font-medium text-red-600 dark:text-red-400">
+                  {couponError}
+                </p>
+              )}
+
+              {quote?.coupon_code && (
+                <div className="flex items-center justify-between rounded-lg bg-emerald-50 dark:bg-emerald-500/10 px-3 py-1.5 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
+                  <span>Coupon "{quote.coupon_code}" applied</span>
+                  <span>-৳{Number(quote.discount_amount || 0).toLocaleString()}</span>
                 </div>
               )}
-              <div className="flex justify-between text-slate-600 dark:text-slate-300"><span>Subtotal</span><span>৳{(quote?.subtotal ?? items.reduce((sum, item) => sum + (Number(item.price) || 0), 0)).toLocaleString()}</span></div>
-              <div className="flex gap-2">
-                <input value={couponInput} onChange={(e) => setCouponInput(e.target.value)} placeholder="Coupon code" className="min-w-0 flex-1 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#141C3B] px-3 py-2 text-sm text-slate-900 dark:text-white" />
-                <button type="button" onClick={() => setCouponCode(couponInput.trim())} className="rounded-lg border border-slate-300 dark:border-slate-700 px-3 text-xs font-semibold">Apply</button>
-                {couponCode && <button type="button" onClick={() => { setCouponCode(''); setCouponInput(''); }} className="text-xs text-red-500">Remove</button>}
-              </div>
-              <div className="flex justify-between text-base font-bold text-slate-900 dark:text-white pt-1">
-                <span>Total Payable</span>
-                <span className="tabular-nums">
-                  {(quote?.total ?? items.reduce((sum, item) => sum + (Number(item.price) || 0), 0)) === 0 ? 'Free' : `৳${(quote?.total ?? items.reduce((sum, item) => sum + (Number(item.price) || 0), 0)).toLocaleString()}`}
-                </span>
+
+              <div className="space-y-1 border-t border-slate-200 dark:border-slate-800 pt-2">
+                <div className="flex justify-between text-slate-600 dark:text-slate-300">
+                  <span>Previous Price</span>
+                  <span
+                    className={`tabular-nums ${
+                      quote?.discount_amount > 0
+                        ? 'text-slate-400 line-through'
+                        : ''
+                    }`}
+                  >
+                    ৳{(quote?.subtotal ?? items.reduce((sum, item) => sum + (Number(item.price) || 0), 0)).toLocaleString()}
+                  </span>
+                </div>
+
+                {quote?.discount_amount > 0 && (
+                  <div className="flex justify-between text-emerald-600 dark:text-emerald-400">
+                    <span>Discount ({quote.coupon_code})</span>
+                    <span className="tabular-nums">
+                      -৳{quote.discount_amount.toLocaleString()}
+                    </span>
+                  </div>
+                )}
+
+                <div className="flex justify-between text-base font-bold text-slate-900 dark:text-white pt-1">
+                  <span>Total Payable</span>
+                  <span className="tabular-nums">
+                    {(quote?.total ?? items.reduce((sum, item) => sum + (Number(item.price) || 0), 0)) === 0
+                      ? 'Free'
+                      : `৳${(quote?.total ?? items.reduce((sum, item) => sum + (Number(item.price) || 0), 0)).toLocaleString()}`}
+                  </span>
+                </div>
               </div>
             </div>
 

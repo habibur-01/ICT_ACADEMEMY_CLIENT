@@ -38,7 +38,7 @@ export const courseSchema = Yup.object({
     .typeError("Price must be a number")
     .min(0, "Price cannot be negative")
     .required("Price is required"),
-  teacher: Yup.string().trim().required("Instructor name is required"),
+  teacher: Yup.string().trim().optional(),
   about: Yup.string().trim().required("Course description is required"),
   minutes: Yup.number()
     .typeError("Minutes must be a number")

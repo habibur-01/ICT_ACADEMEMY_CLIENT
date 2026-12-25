@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Eye, EyeOff, Layers, Loader2, Pencil, Plus, Trash2, X } from "lucide-react";
 import { createCourseModule, deleteCourseModule, fetchCourseModules, fetchManagedCourses, updateCourseModule } from "../../services/lmsService";
+import { SelectField } from "../../components/ui";
 export function AdminModulesPage() {
 	const [modules, setModules] = useState([]);
 	const [managedCourses, setManagedCourses] = useState([]);
@@ -104,10 +105,10 @@ export function AdminModulesPage() {
 				});
 			}
 			setModalOpen(false);
-		} catch {
+		} catch (err) {
 			setFeedback({
 				type: "err",
-				text: "Failed to save module."
+				text: err?.response?.data?.message || err?.message || "Failed to save module."
 			});
 		} finally {
 			setSaving(false);
@@ -163,12 +164,19 @@ export function AdminModulesPage() {
 			</div>
 
 			<div className="flex flex-wrap items-center gap-2">
-				<select value={courseFilter} onChange={(e) => setCourseFilter(e.target.value)} aria-label="Filter by course" className="rounded-lg border border-[var(--bd)] bg-[var(--cd)] px-3 py-2 text-xs font-semibold text-[var(--tx)]">
-							<option value="all">All Courses</option>
-					{allCourseOptions.map((c) => <option key={c.id} value={c.id}>
-						{c.title}
-					</option>)}
-				</select>
+				<SelectField
+					value={courseFilter}
+					onChange={setCourseFilter}
+					searchable
+					searchPlaceholder="Search course..."
+					aria-label="Filter by course"
+					className="min-w-[200px]"
+					buttonClassName="py-2 text-xs font-semibold"
+					options={[
+						{ value: "all", label: "All Courses" },
+						...allCourseOptions.map((c) => ({ value: c.id, label: c.title })),
+					]}
+				/>
 				<button type="button" onClick={openCreate} className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--pr)] hover:opacity-90 px-4 py-2 text-xs font-semibold text-white">
 					<Plus className="h-4 w-4" />
 					New Module
@@ -252,17 +260,19 @@ export function AdminModulesPage() {
 					</button>
 				</div>
 				<div className="p-5 space-y-3.5">
-					<div>
-						<label className="block text-xs font-semibold text-[var(--tx)] mb-1">Course</label>
-						<select value={form.courseId} onChange={(e) => setForm({
-							...form,
-							courseId: e.target.value
-						})} className="w-full rounded-lg border border-[var(--bd)] bg-[var(--bg)] px-3 py-2 text-sm text-[var(--tx)]">
-							{allCourseOptions.map((c) => <option key={c.id} value={c.id}>
-								{c.title} ({c.track})
-							</option>)}
-						</select>
-					</div>
+					<SelectField
+						label="Course"
+						labelClassName="text-xs font-semibold text-[var(--tx)]"
+						searchable
+						searchPlaceholder="Search course..."
+						disabled={Boolean(editingId)}
+						value={form.courseId}
+						onChange={(val) => setForm({ ...form, courseId: val })}
+						options={allCourseOptions.map((c) => ({
+							value: c.id,
+							label: `${c.title} (${c.track})`,
+						}))}
+					/>
 					<div>
 						<label className="block text-xs font-semibold text-[var(--tx)] mb-1">
 							Module Title

@@ -22,5 +22,9 @@ export const MY_COURSES_ENDPOINT = "/api/my";
 export const INSTRUCTORS_ENDPOINT = "/api/instructors";
 
 // Admin endpoints
+export const ADMIN_COURSES_ENDPOINT = "/api/admin/courses";
+export const ADMIN_BATCHES_ENDPOINT = "/api/admin/batches";
+export const ADMIN_CATEGORIES_ENDPOINT = "/api/admin/categories";
 export const ADMIN_STUDENTS_ENDPOINT = "/api/admin/students";
+export const ADMIN_ENROLLMENTS_ENDPOINT = "/api/admin/enrollments";
 export const ADMIN_MESSAGES_ENDPOINT = "/api/admin/messages";

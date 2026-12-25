@@ -1,81 +1,97 @@
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { CheckCircle2, Loader2, MessageSquare, Send, Trash2 } from "lucide-react";
-import { CATALOG_COURSES } from "../../data/catalog";
 import { createDoubtTicket, deleteDoubtTicket, fetchMyDoubts, resolveDoubtTicket } from "../../services/lmsService";
 import { useAuth } from "../../context/AuthContext";
+import { useCourses } from "../../hooks/useCourses";
+import { FormInput, SelectField } from "../../components/ui";
+import { confirmAction, errorToast, successToast } from "../../utils/alert";
+
 export function DoubtsPage() {
-  const { user, profile, isLoading } = useAuth();
+  const { user, isLoading } = useAuth();
+  const { data: courses = [] } = useCourses();
   const [searchParams] = useSearchParams();
   const [doubts, setDoubts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState("all");
-  const [courseId, setCourseId] = useState(searchParams.get("course") ?? CATALOG_COURSES[0].id);
+  const [courseId, setCourseId] = useState(searchParams.get("course") ?? "");
   const [chapter, setChapter] = useState(searchParams.get("chapter") ?? "Chapter 3: Number Systems");
   const [question, setQuestion] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState(null);
+
   useEffect(() => {
-    if (!isLoading || !user) return;
+    if (isLoading || !user) return;
     let active = true;
-    fetchMyDoubts(user.uid).then((list) => {
-      if (active) setDoubts(list);
-    }).finally(() => {
-      if (active) setLoading(false);
-    });
+    fetchMyDoubts()
+      .then((list) => {
+        if (active) setDoubts(list);
+      })
+      .catch(() => {
+        if (active) setDoubts([]);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
     return () => {
       active = false;
     };
   }, [isLoading, user]);
+
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!user || !profile) return;
+    if (!user) return;
     const cleanQ = question.trim();
     if (cleanQ.length < 5) {
       setError("Please write at least 5 characters describing your question.");
       return;
     }
-    const course = CATALOG_COURSES.find((c) => c.id === courseId) ?? CATALOG_COURSES[0];
     setSubmitting(true);
     setError(null);
     try {
-      const id = await createDoubtTicket({
-        studentId: user.uid,
-        studentName: profile.displayName,
-        courseId: course.id,
-        courseTitle: course.title,
-        chapter: chapter.trim() || "General",
-        question: cleanQ
-      });
-      setDoubts((prev) => [{
-        id,
-        studentId: user.uid,
-        studentName: profile.displayName,
-        courseId: course.id,
-        courseTitle: course.title,
+      const created = await createDoubtTicket({
+        courseId: courseId || null,
         chapter: chapter.trim() || "General",
         question: cleanQ,
-        status: "open",
-        createdAt: null,
-        updatedAt: null
-      }, ...prev]);
+      });
+      setDoubts((prev) => [created, ...prev]);
       setQuestion("");
-    } catch {
-      setError("Could not submit your doubt right now. Please try again.");
+      successToast("Your question has been submitted");
+    } catch (err) {
+      const msg =
+        err?.response?.data?.message ||
+        "Could not submit your doubt right now. Please try again.";
+      setError(msg);
+      errorToast(msg);
     } finally {
       setSubmitting(false);
     }
   };
+
   const handleResolve = async (id) => {
-    await resolveDoubtTicket(id);
-    setDoubts((prev) => prev.map((d) => d.id === id ? {
-      ...d,
-      status: "resolved"
-    } : d));
+    try {
+      const updated = await resolveDoubtTicket(id);
+      setDoubts((prev) => prev.map((d) => (d.id === id ? updated : d)));
+      successToast("Ticket marked as resolved");
+    } catch (err) {
+      errorToast(err?.response?.data?.message || "Could not resolve ticket.");
+    }
   };
+
   const handleDelete = async (id) => {
-    await deleteDoubtTicket(id);
-    setDoubts((prev) => prev.filter((d) => d.id !== id));
+    const res = await confirmAction({
+      title: "Delete this question?",
+      text: "This support ticket will be permanently removed.",
+      confirmButtonText: "Delete",
+    });
+    if (!res.isConfirmed) return;
+    try {
+      await deleteDoubtTicket(id);
+      setDoubts((prev) => prev.filter((d) => d.id !== id));
+      successToast("Ticket deleted");
+    } catch (err) {
+      errorToast(err?.response?.data?.message || "Could not delete ticket.");
+    }
   };
   const visible = filter === "all" ? doubts : doubts.filter((d) => d.status === filter);
   return <div className="space-y-8">
@@ -94,30 +110,43 @@ export function DoubtsPage() {
         Ask a New Question
       </h2>
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <div>
-          <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1.5">
-            Course
-          </label>
-          <select value={courseId} onChange={(e) => setCourseId(e.target.value)} className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#182246] px-3 py-2 text-sm text-slate-900 dark:text-white">
-            {CATALOG_COURSES.map((c) => <option key={c.id} value={c.id}>
-              {c.title}
-            </option>)}
-          </select>
-        </div>
-        <div>
-          <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1.5">
-            Chapter / Topic
-          </label>
-          <input type="text" value={chapter} maxLength={80} onChange={(e) => setChapter(e.target.value)} placeholder="e.g. Chapter 3: De Morgan’s Theorem" className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#182246] px-3 py-2 text-sm text-slate-900 dark:text-white" />
-        </div>
+        <SelectField
+          label="Course (Optional)"
+          labelClassName="text-xs font-medium text-slate-600 dark:text-slate-300"
+          searchable
+          searchPlaceholder="Search course..."
+          placeholder="General Support"
+          value={courseId}
+          onChange={setCourseId}
+          options={[
+            { value: "", label: "General Support" },
+            ...courses.map((c) => ({
+              value: String(c.id),
+              label: c.title,
+            })),
+          ]}
+        />
+        <FormInput
+          label="Chapter / Topic"
+          labelClassName="text-xs font-medium text-slate-600 dark:text-slate-300"
+          type="text"
+          value={chapter}
+          maxLength={80}
+          onChange={(e) => setChapter(e.target.value)}
+          placeholder="e.g. Chapter 3: De Morgan’s Theorem"
+        />
       </div>
 
-      <div>
-        <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1.5">
-          Your Question
-        </label>
-        <textarea rows={3} value={question} maxLength={1e3} onChange={(e) => setQuestion(e.target.value)} placeholder="Describe what step confused you, or paste a formula / C snippet…" className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#182246] px-3 py-2.5 text-sm text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#EE3B2B]/40" />
-      </div>
+      <FormInput
+        as="textarea"
+        label="Your Question"
+        labelClassName="text-xs font-medium text-slate-600 dark:text-slate-300"
+        rows={3}
+        value={question}
+        maxLength={1e3}
+        onChange={(e) => setQuestion(e.target.value)}
+        placeholder="Describe what step confused you, or paste a formula / C snippet…"
+      />
 
       {error && <p className="text-xs font-medium text-red-600 dark:text-red-400">{error}</p>}
 

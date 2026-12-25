@@ -3,6 +3,7 @@ import { CheckCircle2, Loader2, Plus } from "lucide-react";
 import { CATALOG_TESTS } from "../../data/catalog";
 import { useAuth } from "../../context/AuthContext";
 import { createCustomQuestion } from "../../services/lmsService";
+import { FormInput, SelectField } from "../../components/ui";
 export function TeacherMcqBankPage() {
   const { user } = useAuth();
   const [testId, setTestId] = useState(CATALOG_TESTS[0].id);
@@ -64,51 +65,68 @@ export function TeacherMcqBankPage() {
     </div>
 
     <form onSubmit={handleSubmit} className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111834] p-6 space-y-4">
-      <div>
-        <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1.5">
-          Target Exam
-        </label>
-        <select value={testId} onChange={(e) => setTestId(e.target.value)} className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#182246] px-3 py-2 text-sm text-slate-900 dark:text-white">
-          {CATALOG_TESTS.map((t) => <option key={t.id} value={t.id}>
-            {t.title} ({t.track})
-          </option>)}
-        </select>
-      </div>
+      <SelectField
+        label="Target Exam"
+        labelClassName="text-xs font-medium text-slate-600 dark:text-slate-300"
+        searchable
+        searchPlaceholder="Search exam..."
+        value={testId}
+        onChange={setTestId}
+        options={CATALOG_TESTS.map((t) => ({
+          value: t.id,
+          label: `${t.title} (${t.track})`,
+        }))}
+      />
 
-      <div>
-        <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1.5">
-          Question Prompt
-        </label>
-        <textarea rows={2} required maxLength={500} value={question} onChange={(e) => setQuestion(e.target.value)} placeholder="Write a clear board-standard MCQ question…" className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#182246] px-3 py-2 text-sm text-slate-900 dark:text-white" />
-      </div>
+      <FormInput
+        as="textarea"
+        label="Question Prompt"
+        labelClassName="text-xs font-medium text-slate-600 dark:text-slate-300"
+        rows={2}
+        required
+        maxLength={500}
+        value={question}
+        onChange={(e) => setQuestion(e.target.value)}
+        placeholder="Write a clear board-standard MCQ question…"
+      />
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-        {options.map((opt, idx) => <div key={idx}>
-          <label className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">
-            Option {idx + 1}
-          </label>
-          <input type="text" required maxLength={200} value={opt} onChange={(e) => handleOptionChange(idx, e.target.value)} className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#182246] px-3 py-2 text-sm text-slate-900 dark:text-white" />
-        </div>)}
+        {options.map((opt, idx) => (
+          <FormInput
+            key={idx}
+            label={`Option ${idx + 1}`}
+            labelClassName="text-xs font-medium text-slate-500 dark:text-slate-400"
+            type="text"
+            required
+            maxLength={200}
+            value={opt}
+            onChange={(e) => handleOptionChange(idx, e.target.value)}
+          />
+        ))}
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <div>
-          <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1.5">
-            Correct Option
-          </label>
-          <select value={correctIndex} onChange={(e) => setCorrectIndex(Number(e.target.value))} className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#182246] px-3 py-2 text-sm text-slate-900 dark:text-white">
-            <option value={0}>Option 1</option>
-            <option value={1}>Option 2</option>
-            <option value={2}>Option 3</option>
-            <option value={3}>Option 4</option>
-          </select>
-        </div>
-        <div>
-          <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1.5">
-            Explanation
-          </label>
-          <input type="text" maxLength={600} value={explanation} onChange={(e) => setExplanation(e.target.value)} placeholder="Short reason for the correct answer" className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#182246] px-3 py-2 text-sm text-slate-900 dark:text-white" />
-        </div>
+        <SelectField
+          label="Correct Option"
+          labelClassName="text-xs font-medium text-slate-600 dark:text-slate-300"
+          value={correctIndex}
+          onChange={(val) => setCorrectIndex(Number(val))}
+          options={[
+            { value: 0, label: "Option 1" },
+            { value: 1, label: "Option 2" },
+            { value: 2, label: "Option 3" },
+            { value: 3, label: "Option 4" },
+          ]}
+        />
+        <FormInput
+          label="Explanation"
+          labelClassName="text-xs font-medium text-slate-600 dark:text-slate-300"
+          type="text"
+          maxLength={600}
+          value={explanation}
+          onChange={(e) => setExplanation(e.target.value)}
+          placeholder="Short reason for the correct answer"
+        />
       </div>
 
       {savedMsg && <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-600 dark:text-emerald-400">

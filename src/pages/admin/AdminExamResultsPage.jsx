@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Award, Download, Loader2, Search } from 'lucide-react';
 import { fetchAllTestAttempts, fetchAllUsers } from '../../services/lmsService';
 import { downloadCsv } from '../../lib/csv';
+import { SelectField } from '../../components/ui';
 
 export function AdminExamResultsPage() {
   const [attempts, setAttempts] = useState([]);
@@ -146,17 +147,19 @@ export function AdminExamResultsPage() {
           />
         </div>
 
-        <select
+        <SelectField
           value={trackFilter}
-          onChange={(e) => setTrackFilter(e.target.value)}
+          onChange={setTrackFilter}
           aria-label="Filter by track"
-          className="rounded-lg border border-[var(--bd)] bg-[var(--bg)] px-3 py-2 text-xs font-semibold text-[var(--tx)]"
-        >
-          <option value="all">All Tracks</option>
-          <option value="SSC">SSC</option>
-          <option value="HSC">HSC</option>
-          <option value="Admission">Admission</option>
-        </select>
+          className="min-w-[140px]"
+          buttonClassName="py-2 text-xs font-semibold"
+          options={[
+            { value: 'all', label: 'All Tracks' },
+            { value: 'SSC', label: 'SSC' },
+            { value: 'HSC', label: 'HSC' },
+            { value: 'Admission', label: 'Admission' },
+          ]}
+        />
       </div>
 
       {loading ? (

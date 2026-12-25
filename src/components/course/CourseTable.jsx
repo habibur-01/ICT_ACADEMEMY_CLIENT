@@ -1,13 +1,17 @@
 import { useRef, useState } from "react";
+import { Link } from "react-router-dom";
 import {
   MoreVertical,
   ImagePlus,
+  Layers,
+  Pencil,
   Trash2,
 } from "lucide-react";
 
 function CourseRow({
   course,
   index,
+  onEdit,
   onUpdateImage,
   onDelete,
   isUpdating,
@@ -24,13 +28,28 @@ function CourseRow({
     course.lessons?.length ?? course.lessonCount ?? null;
 
   const sections =
-    course.sections?.length ?? course.sectionCount ?? null;
+    course.sections?.length ??
+    course.sectionCount ??
+    course._count?.modules ??
+    null;
 
   const enrollments =
     course.enrollments?.length ??
     course.enrollmentCount ??
     course.enrolledStudents ??
     null;
+
+  const categoryLabel =
+    (typeof course.category === "string"
+      ? course.category
+      : course.category?.name) ||
+    course.level ||
+    "—";
+
+  const instructorName =
+    course.teacher || course.instructor?.name || "Assigned per batch";
+
+  const originalPrice = course.originalPrice ?? course.old;
 
   const handleImageChange = (e) => {
     const file = e.target.files?.[0];
@@ -77,7 +96,7 @@ function CourseRow({
         </p>
 
         <p className="mt-1 text-sm text-gray-500">
-          Instructor: {course.teacher || "—"}
+          Instructor: {instructorName}
         </p>
 
         <p className="text-sm text-gray-500">
@@ -87,13 +106,19 @@ function CourseRow({
 
       {/* Category */}
       <td className="px-3 py-4 text-sm text-gray-600">
-        {course.category || course.level || "—"}
+        {categoryLabel}
       </td>
 
       {/* Lessons & Sections */}
       <td className="whitespace-nowrap px-3 py-4 text-sm text-gray-600">
         <p>Lesson: {lessons ?? "—"}</p>
         <p className="mt-1">Section: {sections ?? "—"}</p>
+        <Link
+          to={`/admin/courses/batches?courseId=${courseId}`}
+          className="mt-1 inline-block text-xs font-semibold text-indigo-600 hover:underline"
+        >
+          Batches: {course._count?.batches ?? 0}
+        </Link>
       </td>
 
       {/* Enrolled students */}
@@ -126,10 +151,10 @@ function CourseRow({
           <span>{price} $</span>
         )}
 
-        {course.originalPrice &&
-          Number(course.originalPrice) > price && (
+        {originalPrice &&
+          Number(originalPrice) > price && (
             <span className="ml-2 text-gray-400 line-through">
-              {course.originalPrice} $
+              {originalPrice} $
             </span>
           )}
       </td>
@@ -154,6 +179,28 @@ function CourseRow({
             />
 
             <div className="absolute right-8 top-10 z-20 w-48 rounded-lg border bg-white p-1 shadow-xl">
+              <Link
+                to={`/admin/courses/batches?courseId=${courseId}`}
+                onClick={() => setShowOptions(false)}
+                className="flex w-full items-center gap-3 rounded-md px-3 py-2.5 text-sm text-gray-700 hover:bg-gray-50"
+              >
+                <Layers size={16} />
+                Manage Batches
+              </Link>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setShowOptions(false);
+                  onEdit?.(course);
+                }}
+                disabled={isUpdating}
+                className="flex w-full items-center gap-3 rounded-md px-3 py-2.5 text-sm text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+              >
+                <Pencil size={16} />
+                Edit Course
+              </button>
+
               <button
                 type="button"
                 onClick={() => {
@@ -194,6 +241,7 @@ function CourseRow({
 
 export default function CourseTable({
   courses = [],
+  onEdit,
   onUpdateImage,
   onDelete,
   isUpdating = false,
@@ -222,6 +270,7 @@ export default function CourseTable({
                 key={course.id || course._id || index}
                 course={course}
                 index={index}
+                onEdit={onEdit}
                 onUpdateImage={onUpdateImage}
                 onDelete={onDelete}
                 isUpdating={isUpdating}
