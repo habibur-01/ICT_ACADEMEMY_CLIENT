@@ -40,7 +40,6 @@ import { TestRunnerPage } from "../pages/student/TestRunnerPage";
 import { DoubtsPage } from "../pages/student/DoubtsPage";
 import { StudentFeesPage } from "../pages/student/StudentFeesPage";
 import { StudentCertificatesPage } from "../pages/student/StudentCertificatesPage";
-import { StudentProgressPage } from "../pages/student/StudentProgressPage";
 import { StudentProfilePage } from "../pages/student/StudentProfilePage";
 
 // Teacher Routes
@@ -65,6 +64,7 @@ import { TeacherMcqBankPage } from "../pages/teacher/TeacherMcqBankPage";
 import AdminEnrollments from "../pages/admin/AdminEnrollments";
 import AdminOverviewPage from "../pages/admin/AdminOverviewPage";
 import AdminCoursesPage from "../pages/admin/AdminCoursesPage";
+import AdminCreateCoursePage from "../pages/admin/AdminCreateCoursePage";
 import AdminBatchesPage from "../pages/admin/AdminBatchesPage";
 import AdminExamsPage from "../pages/admin/AdminExamsPage";
 import AdminTeamPage from "../pages/admin/AdminTeamPage";
@@ -148,7 +148,6 @@ export function AppRoutes() {
         <Route path="discussions" element={<StudentDiscussionsPage />} />
         <Route path="fees" element={<StudentFeesPage />} />
         <Route path="certificates" element={<StudentCertificatesPage />} />
-        <Route path="progress" element={<StudentProgressPage />} />
         <Route path="profile" element={<StudentProfilePage />} />
       </Route>
 
@@ -200,6 +199,7 @@ export function AppRoutes() {
       >
         <Route index element={<AdminOverviewPage />} />
         <Route path="courses" element={<AdminCoursesPage />} />
+        <Route path="courses/new" element={<AdminCreateCoursePage />} />
         <Route path="courses/batches" element={<AdminBatchesPage />} />
         <Route path="courses/categories" element={<AdminCategoriesPage />} />
         <Route path="courses/modules" element={<AdminModulesPage />} />

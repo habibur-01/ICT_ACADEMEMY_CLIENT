@@ -23,7 +23,29 @@ import {
   getStudentLiveClasses,
 } from "../../services/lmsService";
 import { certificateService } from "../../server/certificate/certificateService";
+import { api } from "../../api/client";
 import { errorToast, successToast } from "../../utils/alert";
+
+function getLiveJoinState(item, nowMs) {
+  const startMs = new Date(item.starts_at).getTime();
+  const durationMin = Number(item.duration || 60);
+  const openMs = startMs - 10 * 60 * 1000;
+  const endMs = startMs + durationMin * 60 * 1000;
+  if (item.status === "live") {
+    return { isJoinable: true, isEnded: false, label: "Join Live Now" };
+  }
+  if (item.status === "completed" || nowMs > endMs) {
+    return { isJoinable: false, isEnded: true, label: "Class Ended" };
+  }
+  if (item.status === "scheduled" && nowMs >= openMs && nowMs <= endMs) {
+    return { isJoinable: true, isEnded: false, label: "Join Class" };
+  }
+  const timeText = new Date(item.starts_at).toLocaleTimeString([], {
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+  return { isJoinable: false, isEnded: false, label: `Starts at ${timeText}` };
+}
 
 function mediaSource(value) {
   const raw = String(value || "").trim();
@@ -92,6 +114,29 @@ export function CoursePlayerPage() {
   const [unlockedCert, setUnlockedCert] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [joiningId, setJoiningId] = useState(null);
+  const [nowMs, setNowMs] = useState(() => Date.now());
+
+  useEffect(() => {
+    const timer = setInterval(() => setNowMs(Date.now()), 30000);
+    return () => clearInterval(timer);
+  }, []);
+
+  const handleJoinLiveClass = async (item) => {
+    setJoiningId(item.id);
+    try {
+      const res = await api.post(`/api/live-classes/${item.id}/join`);
+      const url = res.data?.data?.zoom_url || item.zoom_url;
+      if (url) window.open(url, "_blank", "noopener,noreferrer");
+    } catch (err) {
+      errorToast(
+        err?.response?.data?.message ||
+          "This class link is only active during the scheduled class time."
+      );
+    } finally {
+      setJoiningId(null);
+    }
+  };
 
   useEffect(() => {
     if (coursesLoading) return;
@@ -195,6 +240,27 @@ export function CoursePlayerPage() {
     }
   };
 
+  const groupedLiveClasses = useMemo(() => {
+    const groups = new Map();
+    const sorted = [...liveClasses].sort(
+      (a, b) => new Date(a.starts_at) - new Date(b.starts_at)
+    );
+    for (const item of sorted) {
+      const d = new Date(item.starts_at);
+      const dateKey = Number.isNaN(d.getTime())
+        ? "TBA"
+        : d.toLocaleDateString("en-US", {
+            weekday: "short",
+            month: "short",
+            day: "numeric",
+            year: "numeric",
+          });
+      if (!groups.has(dateKey)) groups.set(dateKey, []);
+      groups.get(dateKey).push(item);
+    }
+    return Array.from(groups.entries());
+  }, [liveClasses]);
+
   if (coursesLoading || loading) {
     return (
       <div className="flex items-center justify-center py-24 text-sm text-[var(--mu)]">
@@ -218,6 +284,15 @@ export function CoursePlayerPage() {
     );
   }
 
+  const isLiveOnly = course.delivery_mode === "live";
+
+  const completedLiveCount = liveClasses.filter(
+    (c) => c.status === "completed"
+  ).length;
+  const upcomingLiveCount = liveClasses.filter(
+    (c) => c.status === "scheduled" || c.status === "live"
+  ).length;
+
   return (
     <div className="mx-auto max-w-7xl space-y-6">
       {/* Header */}
@@ -233,12 +308,19 @@ export function CoursePlayerPage() {
             {course.title}
           </h1>
           <p className="mt-1 text-sm text-[var(--mu)]">
-            {modules.length} modules · {lessons.length} lessons ·{" "}
-            {course.delivery_mode === "live"
-              ? "Live course"
-              : course.delivery_mode === "mixed"
-                ? "Live & recorded course"
-                : "Recorded course"}
+            {isLiveOnly ? (
+              <>
+                {liveClasses.length} total classes · {upcomingLiveCount} upcoming ·{" "}
+                {completedLiveCount} completed · Live course
+              </>
+            ) : (
+              <>
+                {modules.length} modules · {lessons.length} lessons ·{" "}
+                {course.delivery_mode === "mixed"
+                  ? "Live & recorded course"
+                  : "Recorded course"}
+              </>
+            )}
           </p>
         </div>
 
@@ -253,8 +335,187 @@ export function CoursePlayerPage() {
         )}
       </div>
 
-      {/* Main Grid */}
-      <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_370px]">
+      {isLiveOnly ? (
+        <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
+          <main className="min-w-0 space-y-5">
+            {/* Course Cover Banner */}
+            <section className="relative overflow-hidden rounded-2xl border border-[var(--bd)] bg-gradient-to-br from-[#0B1026] via-[#1B2559] to-[#312E81] p-6 sm:p-8 text-white shadow-sm">
+              {course.image && (
+                <img
+                  src={course.image}
+                  alt={course.title}
+                  className="absolute inset-0 h-full w-full object-cover opacity-30"
+                />
+              )}
+              <div className="relative flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+                <div>
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-xs font-bold uppercase tracking-wide">
+                    <Video size={13} />
+                    {(course.level || "ICT").toUpperCase()} · Live Batch
+                  </span>
+                  <h2 className="mt-3 text-xl sm:text-2xl font-extrabold">
+                    {course.title}
+                  </h2>
+                  {course.teacher && (
+                    <p className="mt-1 text-xs text-white/80">
+                      Instructor: {course.teacher}
+                    </p>
+                  )}
+                </div>
+                <div className="flex items-center gap-3">
+                  <div className="rounded-xl bg-white/10 px-4 py-2.5 text-center backdrop-blur-xs">
+                    <p className="text-[11px] text-white/75">Total Classes</p>
+                    <p className="text-xl font-extrabold tabular-nums">
+                      {liveClasses.length}
+                    </p>
+                  </div>
+                  <div className="rounded-xl bg-white/10 px-4 py-2.5 text-center backdrop-blur-xs">
+                    <p className="text-[11px] text-white/75">Upcoming</p>
+                    <p className="text-xl font-extrabold tabular-nums">
+                      {upcomingLiveCount}
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            {/* Date-wise Class Schedule */}
+            <section className="rounded-2xl border border-[var(--bd)] bg-[var(--cd)] p-5 sm:p-6 space-y-5">
+              <div className="flex items-center justify-between">
+                <h2 className="flex items-center gap-2 text-base font-bold text-[var(--tx)]">
+                  <CalendarDays size={18} className="text-[#EE3B2B]" />
+                  Date-wise Class Schedule
+                </h2>
+                <span className="text-xs font-semibold text-[var(--mu)]">
+                  {liveClasses.length} classes total
+                </span>
+              </div>
+
+              {groupedLiveClasses.length === 0 ? (
+                <div className="rounded-xl border border-dashed border-[var(--bd)] p-8 text-center text-sm text-[var(--mu)]">
+                  No live classes have been scheduled for this batch yet.
+                </div>
+              ) : (
+                <div className="space-y-5">
+                  {groupedLiveClasses.map(([dateLabel, items]) => (
+                    <div key={dateLabel} className="space-y-2.5">
+                      <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[var(--mu)]">
+                        <CalendarDays size={13} />
+                        <span>{dateLabel}</span>
+                      </div>
+                      <div className="space-y-2.5">
+                        {items.map((item) => {
+                          const timing = getLiveJoinState(item, nowMs);
+                          const timeLabel = new Date(
+                            item.starts_at
+                          ).toLocaleTimeString([], {
+                            hour: "2-digit",
+                            minute: "2-digit",
+                          });
+                          return (
+                            <article
+                              key={item.id}
+                              className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--bd)] bg-[var(--bg)] p-4"
+                            >
+                              <div className="min-w-0 flex-1">
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <p className="font-bold text-sm text-[var(--tx)]">
+                                    {item.title}
+                                  </p>
+                                  {item.batch?.name && (
+                                    <span className="rounded-md bg-indigo-500/15 px-2 py-0.5 text-[10px] font-bold text-indigo-600 dark:text-indigo-300">
+                                      {item.batch.name}
+                                    </span>
+                                  )}
+                                </div>
+                                <p className="mt-1 text-xs text-[var(--mu)] tabular-nums">
+                                  {timeLabel} · {item.duration} min ·{" "}
+                                  <span className="capitalize">{item.status}</span>
+                                </p>
+                              </div>
+
+                              {timing.isJoinable ? (
+                                <button
+                                  onClick={() => handleJoinLiveClass(item)}
+                                  disabled={joiningId === item.id}
+                                  className="inline-flex items-center gap-2 rounded-lg bg-[#EE3B2B] hover:bg-[#D62F20] disabled:opacity-60 px-4 py-2 text-xs font-semibold text-white shrink-0"
+                                >
+                                  {joiningId === item.id ? (
+                                    <Loader2 size={14} className="animate-spin" />
+                                  ) : (
+                                    <Video size={14} />
+                                  )}
+                                  {timing.label}
+                                  <ExternalLink size={13} />
+                                </button>
+                              ) : (
+                                <button
+                                  disabled
+                                  className="inline-flex items-center gap-1.5 rounded-lg bg-slate-200/80 dark:bg-slate-800 px-3.5 py-2 text-xs font-semibold text-slate-500 cursor-not-allowed shrink-0"
+                                >
+                                  {timing.label}
+                                </button>
+                              )}
+                            </article>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </section>
+          </main>
+
+          {/* Live Course Sidebar */}
+          <aside className="space-y-4">
+            <div className="rounded-2xl border border-[var(--bd)] bg-[var(--cd)] p-5 space-y-3">
+              <h2 className="font-bold text-[var(--tx)]">Batch Overview</h2>
+              <div className="space-y-2 text-xs text-[var(--mu)]">
+                <div className="flex justify-between">
+                  <span>Total Scheduled Classes</span>
+                  <span className="font-bold text-[var(--tx)]">{liveClasses.length}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span>Classes / Week</span>
+                  <span className="font-bold text-[var(--tx)]">
+                    {course.live_classes_per_week || 3}
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span>Completed</span>
+                  <span className="font-bold text-emerald-600">{completedLiveCount}</span>
+                </div>
+              </div>
+              <div className="pt-2 flex flex-col gap-2">
+                <Link
+                  to="/student/attendance"
+                  className="inline-flex items-center justify-center rounded-lg border border-[var(--bd)] px-3 py-2 text-xs font-semibold text-[var(--tx)] hover:bg-[var(--bg)]"
+                >
+                  View My Attendance
+                </Link>
+                <Link
+                  to="/student/discussions"
+                  className="inline-flex items-center justify-center rounded-lg border border-[var(--bd)] px-3 py-2 text-xs font-semibold text-[var(--tx)] hover:bg-[var(--bg)]"
+                >
+                  Open Batch Forum
+                </Link>
+              </div>
+            </div>
+
+            {modules.length > 0 && (
+              <div className="rounded-2xl border border-[var(--bd)] bg-[var(--cd)] p-5">
+                <h2 className="font-bold text-[var(--tx)] mb-2">Class Notes & Resources</h2>
+                <p className="text-xs text-[var(--mu)]">
+                  {modules.length} modules · {lessons.length} resources available
+                </p>
+              </div>
+            )}
+          </aside>
+        </div>
+      ) : (
+        /* Main Grid for Recorded / Mixed */
+        <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_370px]">
         <main className="min-w-0 space-y-5">
           {/* Video / Content Player */}
           <section className="overflow-hidden rounded-2xl border border-[var(--bd)] bg-black shadow-sm">
@@ -528,6 +789,7 @@ export function CoursePlayerPage() {
           )}
         </aside>
       </div>
+      )}
     </div>
   );
 }

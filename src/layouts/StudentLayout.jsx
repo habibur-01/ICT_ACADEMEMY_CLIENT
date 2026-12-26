@@ -39,7 +39,6 @@ const STUDENT_NAV = [
   { to: '/student/discussions', label: 'Batch Forum', icon: MessagesSquare },
   { to: '/student/fees', label: 'Fees & Invoices', icon: Receipt },
   { to: '/student/certificates', label: 'Certificates', icon: Award },
-  { to: '/student/progress', label: 'Progress', icon: TrendingUp },
   { to: '/student/profile', label: 'Profile Settings', icon: Settings },
 ];
 

@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { Formik } from "formik";
 import * as Yup from "yup";
 import {
@@ -10,6 +11,7 @@ import {
   FileText,
   HelpCircle,
   Loader2,
+  Paperclip,
   Pencil,
   Plus,
   Search,
@@ -19,7 +21,7 @@ import {
 } from "lucide-react";
 import { useExamDetail, useExamSystem } from "../../hooks/useExamSystem";
 import { FormInput, SelectField } from "../ui";
-import { confirmAction } from "../../utils/alert";
+import { confirmAction, errorToast } from "../../utils/alert";
 
 const examSchema = Yup.object({
   title: Yup.string().trim().required("Exam title is required"),
@@ -37,13 +39,17 @@ const STATUS_BADGE = {
 
 export default function ExamWorkspace({ scope = "admin", mode = "overview" }) {
   const isAdmin = scope === "admin";
+  const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const [search, setSearch] = useState("");
   const [courseFilter, setCourseFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState("all");
 
-  const [examModalOpen, setExamModalOpen] = useState(mode === "create");
+  const [examModalOpen, setExamModalOpen] = useState(false);
   const [editingExam, setEditingExam] = useState(null);
-  const [selectedExamId, setSelectedExamId] = useState("");
+  const [selectedExamId, setSelectedExamId] = useState(
+    searchParams.get("examId") || ""
+  );
   const [evaluatingAttempt, setEvaluatingAttempt] = useState(null);
   const [evalValues, setEvalValues] = useState({});
 
@@ -53,13 +59,13 @@ export default function ExamWorkspace({ scope = "admin", mode = "overview" }) {
   const [qOpts, setQOpts] = useState(["", "", "", ""]);
   const [qCorrect, setQCorrect] = useState("0");
   const [qSample, setQSample] = useState("");
+  const [qAttachment, setQAttachment] = useState(null);
+  const qFileRef = useRef(null);
 
   useEffect(() => {
-    if (mode === "create") {
-      setEditingExam(null);
-      setExamModalOpen(true);
-    }
-  }, [mode]);
+    const paramId = searchParams.get("examId");
+    if (paramId) setSelectedExamId(paramId);
+  }, [searchParams]);
 
   const {
     overviewQuery,
@@ -148,6 +154,10 @@ export default function ExamWorkspace({ scope = "admin", mode = "overview" }) {
   const handleAddQuestion = (e) => {
     e.preventDefault();
     if (!selectedExam) return;
+    if (selectedExam.type === "written" && !qText.trim() && !qAttachment) {
+      errorToast("Write a question or upload a question file.");
+      return;
+    }
     const payload =
       selectedExam.type === "mcq"
         ? {
@@ -160,6 +170,8 @@ export default function ExamWorkspace({ scope = "admin", mode = "overview" }) {
             question: qText.trim(),
             marks: Number(qMarks) || 1,
             sample_answer: qSample.trim() || null,
+            attachment_name: qAttachment?.name || null,
+            attachment_data: qAttachment?.data || null,
           };
 
     addQuestion.mutate(
@@ -171,6 +183,8 @@ export default function ExamWorkspace({ scope = "admin", mode = "overview" }) {
           setQOpts(["", "", "", ""]);
           setQCorrect("0");
           setQSample("");
+          setQAttachment(null);
+          if (qFileRef.current) qFileRef.current.value = "";
         },
       }
     );
@@ -462,6 +476,19 @@ export default function ExamWorkspace({ scope = "admin", mode = "overview" }) {
                         </td>
                         <td className="px-3 py-3.5 text-right">
                           <div className="inline-flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                navigate(
+                                  `${isAdmin ? "/admin" : "/teacher"}/exams/questions?examId=${exam.id}`
+                                )
+                              }
+                              className="inline-flex items-center gap-1 rounded-lg bg-indigo-50 px-2.5 py-1.5 text-xs font-semibold text-indigo-700 hover:bg-indigo-100"
+                              title="Manage Questions"
+                            >
+                              <HelpCircle size={12} />
+                              Questions
+                            </button>
                             {isAdmin && exam.status !== "published" && (
                               <button
                                 type="button"
@@ -526,6 +553,28 @@ export default function ExamWorkspace({ scope = "admin", mode = "overview" }) {
       {/* Question Bank */}
       {showQuestionBank && (
         <div className="space-y-6">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-indigo-200 bg-indigo-50/70 px-4 py-3 text-xs text-indigo-800">
+            <div className="flex items-center gap-2">
+              <HelpCircle size={16} className="shrink-0 text-indigo-600" />
+              <span>
+                <strong>Note:</strong> Please create an exam first before adding questions. Once created, select the exam from the dropdown below to add MCQ or Written questions.
+              </span>
+            </div>
+            {exams.length === 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  setEditingExam(null);
+                  setExamModalOpen(true);
+                }}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700"
+              >
+                <Plus size={14} />
+                Create Exam
+              </button>
+            )}
+          </div>
+
           <div className="rounded-xl bg-white p-5 shadow-sm">
             <SelectField
               label="Select Exam"
@@ -554,8 +603,12 @@ export default function ExamWorkspace({ scope = "admin", mode = "overview" }) {
 
                 <FormInput
                   as="textarea"
-                  label="Question"
-                  required
+                  label={
+                    selectedExam.type === "written"
+                      ? "Question Text (Optional if file uploaded)"
+                      : "Question"
+                  }
+                  required={selectedExam.type === "mcq"}
                   rows={3}
                   value={qText}
                   onChange={(e) => setQText(e.target.value)}
@@ -599,14 +652,64 @@ export default function ExamWorkspace({ scope = "admin", mode = "overview" }) {
                     />
                   </>
                 ) : (
-                  <FormInput
-                    as="textarea"
-                    label="Sample Answer (Optional)"
-                    rows={3}
-                    value={qSample}
-                    onChange={(e) => setQSample(e.target.value)}
-                    placeholder="Reference answer for evaluators..."
-                  />
+                  <>
+                    <FormInput
+                      as="textarea"
+                      label="Sample Answer (Optional)"
+                      rows={3}
+                      value={qSample}
+                      onChange={(e) => setQSample(e.target.value)}
+                      placeholder="Reference answer for evaluators..."
+                    />
+
+                    <input
+                      ref={qFileRef}
+                      type="file"
+                      accept=".pdf,.doc,.docx,.png,.jpg,.jpeg,.webp"
+                      hidden
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        if (!file) return;
+                        if (file.size > 2 * 1024 * 1024) {
+                          errorToast("File size must be under 2 MB.");
+                          return;
+                        }
+                        const reader = new FileReader();
+                        reader.onloadend = () => {
+                          setQAttachment({ name: file.name, data: reader.result });
+                        };
+                        reader.readAsDataURL(file);
+                      }}
+                    />
+
+                    {qAttachment ? (
+                      <div className="flex items-center justify-between rounded-lg border border-indigo-200 bg-indigo-50/50 px-3 py-2 text-xs">
+                        <span className="flex items-center gap-2 font-medium text-indigo-800 truncate">
+                          <FileText size={14} />
+                          {qAttachment.name}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setQAttachment(null);
+                            if (qFileRef.current) qFileRef.current.value = "";
+                          }}
+                          className="text-red-500 hover:text-red-700"
+                        >
+                          <X size={14} />
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => qFileRef.current?.click()}
+                        className="inline-flex items-center gap-2 rounded-lg border border-dashed border-gray-300 bg-gray-50 px-4 py-2.5 text-xs font-semibold text-gray-700 hover:border-indigo-400 hover:bg-indigo-50/40"
+                      >
+                        <Paperclip size={14} />
+                        Upload Question File (PDF / Image / Doc - Max 2MB)
+                      </button>
+                    )}
+                  </>
                 )}
 
                 <button
@@ -666,6 +769,25 @@ export default function ExamWorkspace({ scope = "admin", mode = "overview" }) {
                               </li>
                             ))}
                           </ul>
+                        )}
+                        {q.attachment_data && (
+                          <div className="mt-2 space-y-2">
+                            {q.attachment_data.startsWith("data:image/") && (
+                              <img
+                                src={q.attachment_data}
+                                alt={q.attachment_name || "Question attachment"}
+                                className="max-h-48 rounded-lg border border-gray-200 object-contain"
+                              />
+                            )}
+                            <a
+                              href={q.attachment_data}
+                              download={q.attachment_name || `question-${q.id}`}
+                              className="inline-flex items-center gap-1.5 rounded-lg border border-gray-200 bg-gray-50 px-3 py-1.5 text-xs font-semibold text-indigo-600 hover:bg-indigo-50"
+                            >
+                              <Download size={13} />
+                              {q.attachment_name || "Download Question File"}
+                            </a>
+                          </div>
                         )}
                       </div>
                     ))}

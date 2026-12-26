@@ -1,10 +1,12 @@
 import { useMemo, useState } from "react";
+import { Link } from "react-router-dom";
 import {
   Plus,
   SlidersHorizontal,
   FileDown,
   Search,
   X,
+  GraduationCap,
 } from "lucide-react";
 import { useAdminCourses } from "../../hooks/admin/useAdminCourses";
 import CourseForm from "../../components/course/CourseForm";
@@ -26,7 +28,6 @@ export default function AdminCoursesPage() {
   const courses = coursesQuery.data || [];
   const categoryList = categoriesQuery.data || [];
 
-  const [showForm, setShowForm] = useState(false);
   const [editingCourse, setEditingCourse] = useState(null);
   const [search, setSearch] = useState("");
   const [showFilters, setShowFilters] = useState(false);
@@ -181,63 +182,71 @@ export default function AdminCoursesPage() {
           </h1>
         </div>
 
-        <button
-          onClick={() => {
-            if (showForm) {
-              setShowForm(false);
-              setEditingCourse(null);
-            } else {
-              setEditingCourse(null);
-              setShowForm(true);
-            }
-          }}
-          className="flex items-center gap-2 rounded-lg border border-gray-300 px-5 py-3 text-sm font-semibold text-gray-800 transition hover:bg-gray-50"
+        <Link
+          to="/admin/courses/new"
+          className="flex items-center gap-2 rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white! shadow-sm shadow-indigo-200 transition hover:bg-indigo-700"
         >
-          {showForm ? <X size={18} /> : <Plus size={20} />}
-          {showForm ? "Close Form" : "Add New Course"}
-        </button>
+          <Plus size={18} />
+          Add New Course
+        </Link>
       </div>
 
-      {/* Add / Edit Course Form */}
-      {showForm && (
-        <div className="rounded-xl bg-white p-5 shadow-sm">
-          <h2 className="mb-5 text-lg font-bold text-gray-800">
-            {editingCourse ? "Edit Course" : "Create New Course"}
-          </h2>
+      {/* Edit Course Modal */}
+      {editingCourse && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs"
+          onClick={() => setEditingCourse(null)}
+        >
+          <div
+            className="relative flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b border-slate-100 bg-gradient-to-r from-indigo-50/80 via-white to-white px-6 py-4">
+              <div className="flex items-center gap-3">
+                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-600 text-white shadow-md shadow-indigo-200">
+                  <GraduationCap size={20} />
+                </div>
+                <div>
+                  <h2 className="text-lg font-bold text-slate-800">
+                    Edit Course
+                  </h2>
+                  <p className="text-xs text-slate-500">
+                    Update course details, pricing, and delivery settings.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setEditingCourse(null)}
+                className="rounded-lg p-2 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
+              >
+                <X size={19} />
+              </button>
+            </div>
 
-          <CourseForm
-            initialData={editingCourse}
-            categories={categoryList}
-            isPending={createCourse.isPending || updateCourse.isPending}
-            onCancel={() => {
-              setShowForm(false);
-              setEditingCourse(null);
-            }}
-            onSubmit={(values, options) => {
-              if (editingCourse) {
-                const courseId = editingCourse.id || editingCourse._id;
-                updateCourse.mutate(
-                  { id: courseId, data: values },
-                  {
-                    ...options,
-                    onSuccess: (...args) => {
-                      options?.onSuccess?.(...args);
-                      setEditingCourse(null);
-                      setShowForm(false);
-                    },
-                  }
-                );
-              } else {
-                createCourse.mutate(values, {
-                  ...options,
-                  onSuccess: (...args) => {
-                    options?.onSuccess?.(...args);
-                    setShowForm(false);
-                  },
-                });
-              }
-            }}
-          />
+            <div className="overflow-y-auto">
+              <CourseForm
+                inModal
+                initialData={editingCourse}
+                categories={categoryList}
+                isPending={updateCourse.isPending}
+                onCancel={() => setEditingCourse(null)}
+                onSubmit={(values, options) => {
+                  const courseId = editingCourse.id || editingCourse._id;
+                  updateCourse.mutate(
+                    { id: courseId, data: values },
+                    {
+                      ...options,
+                      onSuccess: (...args) => {
+                        options?.onSuccess?.(...args);
+                        setEditingCourse(null);
+                      },
+                    }
+                  );
+                }}
+              />
+            </div>
+          </div>
         </div>
       )}
 
@@ -404,8 +413,6 @@ export default function AdminCoursesPage() {
           courses={filteredCourses}
           onEdit={(course) => {
             setEditingCourse(course);
-            setShowForm(true);
-            window.scrollTo({ top: 0, behavior: "smooth" });
           }}
           onUpdateImage={updateCourseImage.mutate}
           onDelete={deleteCourse.mutate}

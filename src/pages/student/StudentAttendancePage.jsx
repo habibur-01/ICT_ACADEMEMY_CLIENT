@@ -1,6 +1,7 @@
-import { useEffect, useState } from "react";
-import { Calendar, CheckCircle2, Loader2 } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { Calendar, CheckCircle2, Loader2, Radio } from "lucide-react";
 import { api } from "../../api/client";
+import { SelectField } from "../../components/ui";
 
 export function StudentAttendancePage() {
   const [courses, setCourses] = useState([]);
@@ -16,8 +17,12 @@ export function StudentAttendancePage() {
       .then((res) => {
         if (!active) return;
         const payload = res.data?.data ?? res.data ?? {};
-        setCourses(Array.isArray(payload.courses) ? payload.courses : []);
+        const liveList = Array.isArray(payload.courses) ? payload.courses : [];
+        setCourses(liveList);
         setRecords(Array.isArray(payload.records) ? payload.records : []);
+        if (liveList.length === 1) {
+          setSelectedCourseId(String(liveList[0].course_id));
+        }
       })
       .catch(() => {
         if (active) setError("Could not load attendance records right now.");
@@ -30,29 +35,75 @@ export function StudentAttendancePage() {
     };
   }, []);
 
-  const visibleRecords =
-    selectedCourseId === "all"
-      ? records
-      : records.filter((r) => String(r.course_id) === String(selectedCourseId));
+  const visibleRecords = useMemo(
+    () =>
+      selectedCourseId === "all"
+        ? records
+        : records.filter((r) => String(r.course_id) === String(selectedCourseId)),
+    [records, selectedCourseId],
+  );
+
+  const summary = useMemo(() => {
+    const source =
+      selectedCourseId === "all"
+        ? courses
+        : courses.filter((c) => String(c.course_id) === String(selectedCourseId));
+    const totals = source.reduce(
+      (acc, c) => ({
+        total: acc.total + Number(c.total || 0),
+        present: acc.present + Number(c.present || 0),
+        late: acc.late + Number(c.late || 0),
+        absent: acc.absent + Number(c.absent || 0),
+      }),
+      { total: 0, present: 0, late: 0, absent: 0 },
+    );
+    const attended = totals.present + totals.late;
+    const percent =
+      totals.total > 0 ? Math.round((attended / totals.total) * 100) : 0;
+    return { ...totals, percent };
+  }, [courses, selectedCourseId]);
 
   if (loading) {
     return (
       <div className="flex items-center justify-center py-24 text-[var(--mu)]">
         <Loader2 className="h-5 w-5 animate-spin mr-2 text-[var(--pr)]" />
-        Loading course-wise attendance…
+        Loading attendance…
       </div>
     );
   }
 
   return (
-    <div className="space-y-8">
-      <div>
-        <h1 className="text-2xl font-extrabold tracking-tight text-[var(--tx)]">
-          Course-Wise Attendance
-        </h1>
-        <p className="mt-1 text-sm text-[var(--mu)]">
-          Attendance is recorded automatically when you join a live class or when marked by your instructor.
-        </p>
+    <div className="space-y-6">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <h1 className="text-2xl font-extrabold tracking-tight text-[var(--tx)]">
+            Live Class Attendance
+          </h1>
+          <p className="mt-1 text-sm text-[var(--mu)]">
+            Select a live course to review your class attendance summary and session history.
+          </p>
+        </div>
+
+        {courses.length > 0 && (
+          <SelectField
+            label="Select Live Course"
+            labelClassName="text-xs font-semibold text-[var(--mu)]"
+            searchable
+            searchPlaceholder="Search live course..."
+            value={selectedCourseId}
+            onChange={setSelectedCourseId}
+            className="min-w-[260px]"
+            options={[
+              ...(courses.length > 1
+                ? [{ value: "all", label: "All Live Courses" }]
+                : []),
+              ...courses.map((c) => ({
+                value: String(c.course_id),
+                label: `${c.title} (${(c.level || "ICT").toUpperCase()})`,
+              })),
+            ]}
+          />
+        )}
       </div>
 
       {error && (
@@ -62,45 +113,52 @@ export function StudentAttendancePage() {
       )}
 
       {courses.length === 0 ? (
-        <div className="rounded-2xl border border-[var(--bd)] bg-[var(--cd)] p-10 text-center text-sm text-[var(--mu)]">
-          Enroll in a live course to track your class attendance.
+        <div className="rounded-2xl border border-[var(--bd)] bg-[var(--cd)] p-12 text-center">
+          <Radio className="mx-auto mb-2 h-8 w-8 text-[var(--mu)]" />
+          <p className="text-sm font-semibold text-[var(--tx)]">
+            No live courses enrolled yet
+          </p>
+          <p className="mt-1 text-xs text-[var(--mu)]">
+            Attendance tracking is available for live and mixed courses.
+          </p>
         </div>
       ) : (
         <>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            {courses.map((c) => {
-              const active = String(selectedCourseId) === String(c.course_id);
-              return (
-                <button
-                  key={c.course_id}
-                  onClick={() =>
-                    setSelectedCourseId(active ? "all" : String(c.course_id))
-                  }
-                  className={`text-left rounded-2xl border p-5 transition-colors ${
-                    active
-                      ? "border-[#EE3B2B] bg-[#EE3B2B]/5"
-                      : "border-[var(--bd)] bg-[var(--cd)] hover:border-slate-300"
-                  }`}
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-semibold text-[#EE3B2B]">
-                      {(c.level || "ICT").toUpperCase()}
-                    </span>
-                    <span className="text-lg font-extrabold text-[var(--tx)] tabular-nums">
-                      {c.percent}%
-                    </span>
-                  </div>
-                  <p className="mt-1 text-sm font-bold text-[var(--tx)] line-clamp-1">
-                    {c.title}
-                  </p>
-                  <p className="mt-2 text-xs text-[var(--mu)] tabular-nums">
-                    Present: {c.present} · Late: {c.late} · Absent: {c.absent} ({c.total} classes)
-                  </p>
-                </button>
-              );
-            })}
+          {/* Summary KPI Strip */}
+          <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
+            <div className="rounded-2xl border border-[var(--bd)] bg-[var(--cd)] p-4">
+              <p className="text-xs font-medium text-[var(--mu)]">Attendance Rate</p>
+              <p className="mt-1.5 text-2xl font-extrabold text-[var(--tx)] tabular-nums">
+                {summary.percent}%
+              </p>
+            </div>
+            <div className="rounded-2xl border border-[var(--bd)] bg-[var(--cd)] p-4">
+              <p className="text-xs font-medium text-[var(--mu)]">Total Classes</p>
+              <p className="mt-1.5 text-2xl font-extrabold text-[var(--tx)] tabular-nums">
+                {summary.total}
+              </p>
+            </div>
+            <div className="rounded-2xl border border-[var(--bd)] bg-[var(--cd)] p-4">
+              <p className="text-xs font-medium text-emerald-600">Present</p>
+              <p className="mt-1.5 text-2xl font-extrabold text-emerald-600 tabular-nums">
+                {summary.present}
+              </p>
+            </div>
+            <div className="rounded-2xl border border-[var(--bd)] bg-[var(--cd)] p-4">
+              <p className="text-xs font-medium text-amber-600">Late</p>
+              <p className="mt-1.5 text-2xl font-extrabold text-amber-600 tabular-nums">
+                {summary.late}
+              </p>
+            </div>
+            <div className="rounded-2xl border border-[var(--bd)] bg-[var(--cd)] p-4">
+              <p className="text-xs font-medium text-rose-600">Absent</p>
+              <p className="mt-1.5 text-2xl font-extrabold text-rose-600 tabular-nums">
+                {summary.absent}
+              </p>
+            </div>
           </div>
 
+          {/* Session Table */}
           <div className="overflow-x-auto rounded-2xl border border-[var(--bd)] bg-[var(--cd)]">
             <table className="w-full min-w-[640px] text-left text-sm">
               <thead>
@@ -114,7 +172,10 @@ export function StudentAttendancePage() {
               <tbody className="divide-y divide-[var(--bd)]">
                 {visibleRecords.length === 0 ? (
                   <tr>
-                    <td colSpan={4} className="px-5 py-10 text-center text-sm text-[var(--mu)]">
+                    <td
+                      colSpan={4}
+                      className="px-5 py-10 text-center text-sm text-[var(--mu)]"
+                    >
                       No live class sessions recorded yet.
                     </td>
                   </tr>

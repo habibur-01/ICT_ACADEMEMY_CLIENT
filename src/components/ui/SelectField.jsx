@@ -162,8 +162,9 @@ export default function SelectField({
           </ListboxButton>
 
           <ListboxOptions
+            anchor="bottom start"
             transition
-            className="absolute left-0 z-50 mt-1.5 max-h-64 w-full min-w-[180px] overflow-auto rounded-xl border border-slate-200 bg-white p-1.5 shadow-xl outline-none transition duration-100 ease-out data-closed:scale-95 data-closed:opacity-0 dark:border-slate-700 dark:bg-[#131B38]"
+            className="z-[9999] mt-1.5 max-h-64 w-(--button-width) min-w-[180px] overflow-auto rounded-xl border border-slate-200 bg-white p-1.5 shadow-xl outline-none transition duration-100 ease-out data-closed:scale-95 data-closed:opacity-0 dark:border-slate-700 dark:bg-[#131B38]"
           >
             {searchable && (
               <div

@@ -1,8 +1,7 @@
-import { useRef, useState } from "react";
 import { Link } from "react-router-dom";
+import { Menu, MenuButton, MenuItem, MenuItems } from "@headlessui/react";
 import {
   MoreVertical,
-  ImagePlus,
   Layers,
   Pencil,
   Trash2,
@@ -12,13 +11,10 @@ function CourseRow({
   course,
   index,
   onEdit,
-  onUpdateImage,
   onDelete,
   isUpdating,
   isDeleting,
 }) {
-  const [showOptions, setShowOptions] = useState(false);
-  const fileRef = useRef(null);
 
   const courseId = course.id || course._id;
   const status = (course.status || "active").toLowerCase();
@@ -160,80 +156,55 @@ function CourseRow({
       </td>
 
       {/* Options */}
-      <td className="relative px-3 py-4">
-        <button
-          type="button"
-          onClick={() => setShowOptions((prev) => !prev)}
-          className="rounded-lg p-2 text-gray-500 hover:bg-gray-100 hover:text-gray-900"
-          aria-label="Course options"
-        >
-          <MoreVertical size={19} />
-        </button>
+      <td className="px-3 py-4">
+        <Menu as="div" className="relative inline-block text-left">
+          <MenuButton
+            className="rounded-lg p-2 text-gray-500 hover:bg-gray-100 hover:text-gray-900"
+            aria-label="Course options"
+          >
+            <MoreVertical size={19} />
+          </MenuButton>
 
-        {showOptions && (
-          <>
-            <button
-              className="fixed inset-0 z-10 cursor-default"
-              onClick={() => setShowOptions(false)}
-              aria-label="Close options"
-            />
-
-            <div className="absolute right-8 top-10 z-20 w-48 rounded-lg border bg-white p-1 shadow-xl">
+          <MenuItems
+            anchor="bottom end"
+            transition
+            className="z-[9999] mt-1 w-48 rounded-xl border border-gray-200 bg-white p-1.5 shadow-xl outline-none transition duration-100 ease-out data-closed:scale-95 data-closed:opacity-0"
+          >
+            <MenuItem>
               <Link
                 to={`/admin/courses/batches?courseId=${courseId}`}
-                onClick={() => setShowOptions(false)}
-                className="flex w-full items-center gap-3 rounded-md px-3 py-2.5 text-sm text-gray-700 hover:bg-gray-50"
+                className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm text-gray-700 data-focus:bg-gray-50"
               >
                 <Layers size={16} />
                 Manage Batches
               </Link>
+            </MenuItem>
 
+            <MenuItem>
               <button
                 type="button"
-                onClick={() => {
-                  setShowOptions(false);
-                  onEdit?.(course);
-                }}
+                onClick={() => onEdit?.(course)}
                 disabled={isUpdating}
-                className="flex w-full items-center gap-3 rounded-md px-3 py-2.5 text-sm text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+                className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm text-gray-700 data-focus:bg-gray-50 disabled:opacity-50"
               >
                 <Pencil size={16} />
                 Edit Course
               </button>
+            </MenuItem>
 
-              <button
-                type="button"
-                onClick={() => {
-                  setShowOptions(false);
-                  fileRef.current?.click();
-                }}
-                disabled={isUpdating}
-                className="flex w-full items-center gap-3 rounded-md px-3 py-2.5 text-sm text-gray-700 hover:bg-gray-50 disabled:opacity-50"
-              >
-                <ImagePlus size={16} />
-                Update Image
-              </button>
-
+            <MenuItem>
               <button
                 type="button"
                 onClick={handleDelete}
                 disabled={isDeleting}
-                className="flex w-full items-center gap-3 rounded-md px-3 py-2.5 text-sm text-red-600 hover:bg-red-50 disabled:opacity-50"
+                className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm text-red-600 data-focus:bg-red-50 disabled:opacity-50"
               >
                 <Trash2 size={16} />
                 Delete Course
               </button>
-            </div>
-          </>
-        )}
-
-        <input
-          ref={fileRef}
-          type="file"
-          accept="image/*"
-          hidden
-          onChange={handleImageChange}
-        />
+            </MenuItem>
+          </MenuItems>
+        </Menu>
       </td>
     </tr>
   );

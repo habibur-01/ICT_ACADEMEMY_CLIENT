@@ -5,12 +5,13 @@ import {
   ImagePlus,
   Upload,
   X,
-  IndianRupee,
-  UserRound,
+  Banknote,
   Clock,
   FileText,
-  GraduationCap,
   CheckCircle2,
+  Tag,
+  CalendarDays,
+  Sparkles,
 } from "lucide-react";
 
 import { courseSchema } from "../../utils/validation";
@@ -21,11 +22,13 @@ const defaultValues = {
   title: "",
   level: "ssc",
   price: "",
+  old: "",
   about: "",
   minutes: "10",
   pass: "40",
   category_id: "",
   delivery_mode: "recorded",
+  live_classes_per_week: "3",
   image: "",
 };
 
@@ -35,6 +38,7 @@ export default function CourseForm({
   onSubmit,
   onCancel,
   isPending = false,
+  inModal = false,
 }) {
   const fileRef = useRef(null);
   const isEdit = Boolean(initialData);
@@ -44,11 +48,13 @@ export default function CourseForm({
         title: initialData.title || "",
         level: initialData.level || "ssc",
         price: initialData.price ?? "",
+        old: initialData.old ?? "",
         about: initialData.about || "",
         minutes: initialData.minutes ?? "10",
         pass: initialData.pass ?? "40",
         category_id: initialData.category_id ?? initialData.category?.id ?? "",
         delivery_mode: initialData.delivery_mode || "recorded",
+        live_classes_per_week: initialData.live_classes_per_week ?? "3",
         image: initialData.image || "",
       }
     : defaultValues;
@@ -63,16 +69,26 @@ export default function CourseForm({
           title: values.title.trim(),
           level: values.level,
           price: Math.round(Number(values.price)),
-          about: values.about.trim(),
-          minutes: Number(values.minutes),
-          pass: Number(values.pass),
+          old:
+            values.old !== "" && values.old !== null && values.old !== undefined
+              ? Math.round(Number(values.old))
+              : null,
+          about: (values.about || "").trim(),
+          minutes: values.minutes ? Number(values.minutes) : 10,
+          pass: values.pass ? Number(values.pass) : 40,
           delivery_mode: values.delivery_mode || "recorded",
+          live_classes_per_week: values.live_classes_per_week
+            ? Number(values.live_classes_per_week)
+            : 3,
           image: values.image || "",
           category_id: values.category_id ? Number(values.category_id) : null,
         };
 
         if (!isEdit && payload.category_id === null) {
           delete payload.category_id;
+        }
+        if (!isEdit && payload.old === null) {
+          delete payload.old;
         }
 
         onSubmit(payload, {
@@ -82,42 +98,7 @@ export default function CourseForm({
         });
       }}
     >
-      {({
-        values,
-        handleSubmit,
-        setFieldValue,
-        resetForm,
-      }) => {
-        const fields = [
-          {
-            name: "title",
-            label: "Course Title",
-            placeholder: "e.g. Complete Physics Course",
-            icon: BookOpen,
-          },
-          {
-            name: "price",
-            label: "Course Price",
-            placeholder: "Enter price in BDT",
-            icon: IndianRupee,
-            type: "number",
-          },
-          {
-            name: "minutes",
-            label: "Exam Duration",
-            placeholder: "Minutes",
-            icon: Clock,
-            type: "number",
-          },
-          {
-            name: "pass",
-            label: "Pass Mark",
-            placeholder: "Percentage",
-            icon: CheckCircle2,
-            type: "number",
-          },
-        ];
-
+      {({ values, handleSubmit, setFieldValue, resetForm }) => {
         const levelOptions = [
           { value: "ssc", label: "SSC" },
           { value: "hsc", label: "HSC" },
@@ -135,204 +116,311 @@ export default function CourseForm({
         const deliveryModeOptions = [
           { value: "recorded", label: "Recorded" },
           { value: "live", label: "Live" },
-          { value: "mixed", label: "Mixed" },
+          { value: "mixed", label: "Mixed (Live + Recorded)" },
         ];
 
-        return (
-          <form onSubmit={handleSubmit} noValidate>
-            <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-              {/* Header */}
-              <div className="border-b border-slate-100 bg-gradient-to-r from-indigo-50 to-white px-6 py-6 sm:px-8">
-                <div className="flex items-center gap-4">
-                  <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-indigo-600 text-white shadow-lg shadow-indigo-200">
-                    <GraduationCap size={25} />
-                  </div>
+        const priceNum = Number(values.price);
+        const isFree = values.price !== "" && Number.isFinite(priceNum) && priceNum === 0;
 
-                  <div>
-                    <h3 className="text-xl font-bold text-slate-800">
-                      {isEdit ? "Edit Course" : "Add New Course"}
-                    </h3>
-                    <p className="mt-1 text-sm text-slate-500">
-                      {isEdit
-                        ? "Update course details, pricing, and settings."
-                        : "Create and publish a new course for students."}
-                    </p>
-                  </div>
-                </div>
+        const detailsCard = (
+          <section className="rounded-2xl border border-slate-200/80 bg-white p-5 sm:p-6 shadow-xs">
+            <div className="mb-5 flex items-center gap-2.5">
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600">
+                <BookOpen size={18} />
+              </div>
+              <div>
+                <h4 className="text-sm font-bold text-slate-800">
+                  Course Details
+                </h4>
+                <p className="text-xs text-slate-500">
+                  Core title, academic level, and category
+                </p>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div className="sm:col-span-2">
+                <FormInput
+                  name="title"
+                  label="Course Title"
+                  placeholder="e.g. HSC ICT Regular Batch"
+                  icon={BookOpen}
+                />
               </div>
 
-              <div className="space-y-7 p-6 sm:p-8">
-                {/* Basic Information */}
-                <section>
-                  <div className="mb-5 flex items-center gap-2">
-                    <BookOpen size={18} className="text-indigo-600" />
-                    <h4 className="font-bold text-slate-800">
-                      Basic Information
-                    </h4>
-                  </div>
+              <SelectField
+                name="level"
+                label="Course Level"
+                options={levelOptions}
+              />
 
-                  <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
-                    {fields.slice(0, 2).map((field) => (
-                      <FormInput key={field.name} {...field} />
-                    ))}
+              <SelectField
+                name="category_id"
+                label="Category (Optional)"
+                options={categoryOptions}
+                searchable
+                searchPlaceholder="Search category..."
+              />
 
-                    <SelectField
-                      name="level"
-                      label="Course Level"
-                      options={levelOptions}
-                    />
+              <div className="sm:col-span-2">
+                <FormInput
+                  as="textarea"
+                  name="about"
+                  label="Course Description (Optional)"
+                  rows={4}
+                  placeholder="Write a short overview of what students will learn..."
+                  className="resize-none"
+                />
+              </div>
+            </div>
+          </section>
+        );
 
-                    <SelectField
-                      name="category_id"
-                      label="Category"
-                      options={categoryOptions}
-                      searchable
-                      searchPlaceholder="Search category..."
-                    />
+        const deliveryExamCard = (
+          <section className="rounded-2xl border border-slate-200/80 bg-white p-5 sm:p-6 shadow-xs">
+            <div className="mb-5 flex items-center gap-2.5">
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600">
+                <Clock size={18} />
+              </div>
+              <div>
+                <h4 className="text-sm font-bold text-slate-800">
+                  Delivery & Exam Settings
+                </h4>
+                <p className="text-xs text-slate-500">
+                  Choose live or recorded format and default exam rules
+                </p>
+              </div>
+            </div>
 
-                    <SelectField
-                      name="delivery_mode"
-                      label="Delivery Mode"
-                      options={deliveryModeOptions}
-                    />
-                  </div>
-                </section>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <SelectField
+                name="delivery_mode"
+                label="Delivery Mode"
+                options={deliveryModeOptions}
+              />
 
-                {/* Course Description */}
-                <section>
-                  <div className="mb-5 flex items-center gap-2">
-                    <FileText size={18} className="text-indigo-600" />
-                    <h4 className="font-bold text-slate-800">
-                      Course Description
-                    </h4>
-                  </div>
+              {["live", "mixed"].includes(values.delivery_mode) ? (
+                <FormInput
+                  name="live_classes_per_week"
+                  label="Live Classes / Week (Optional)"
+                  placeholder="3"
+                  icon={CalendarDays}
+                  type="number"
+                />
+              ) : (
+                <div className="hidden sm:block" />
+              )}
 
-                  <FormInput
-                    as="textarea"
-                    name="about"
-                    rows={4}
-                    placeholder="Write a short description about this course..."
-                    className="resize-none"
-                  />
-                </section>
+              <FormInput
+                name="minutes"
+                label="Exam Duration (Minutes, Optional)"
+                placeholder="10"
+                icon={Clock}
+                type="number"
+              />
 
-                {/* Exam Settings */}
-                <section>
-                  <div className="mb-5 flex items-center gap-2">
-                    <Clock size={18} className="text-indigo-600" />
-                    <h4 className="font-bold text-slate-800">Exam Settings</h4>
-                  </div>
+              <FormInput
+                name="pass"
+                label="Pass Mark (%, Optional)"
+                placeholder="40"
+                icon={CheckCircle2}
+                type="number"
+              />
+            </div>
+          </section>
+        );
 
-                  <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
-                    {fields.slice(2).map((field) => (
-                      <FormInput key={field.name} {...field} />
-                    ))}
-                  </div>
-                </section>
+        const pricingCard = (
+          <section className="rounded-2xl border border-slate-200/80 bg-white p-5 sm:p-6 shadow-xs">
+            <div className="mb-5 flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2.5">
+                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600">
+                  <Banknote size={18} />
+                </div>
+                <div>
+                  <h4 className="text-sm font-bold text-slate-800">Pricing</h4>
+                  <p className="text-xs text-slate-500">Set 0 for free course</p>
+                </div>
+              </div>
+              {isFree && (
+                <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-600">
+                  FREE
+                </span>
+              )}
+            </div>
 
-                {/* Image Upload */}
-                <section>
-                  <div className="mb-5 flex items-center gap-2">
-                    <ImagePlus size={18} className="text-indigo-600" />
-                    <h4 className="font-bold text-slate-800">
-                      Course Thumbnail
-                    </h4>
-                  </div>
+            <div className="space-y-4">
+              <FormInput
+                name="price"
+                label="Course Price (BDT)"
+                placeholder="e.g. 1500 or 0 for Free"
+                icon={Banknote}
+                type="number"
+              />
 
-                  <input
-                    ref={fileRef}
-                    type="file"
-                    accept="image/*"
-                    hidden
-                    onChange={pick((image) => setFieldValue("image", image))}
-                  />
+              <FormInput
+                name="old"
+                label="Regular / Old Price (Optional)"
+                placeholder="Strike-through price"
+                icon={Tag}
+                type="number"
+              />
+            </div>
+          </section>
+        );
 
-                  {values.image ? (
-                    <div className="relative overflow-hidden rounded-2xl border border-slate-200 bg-slate-50 p-3">
-                      <img
-                        src={values.image}
-                        alt="Course preview"
-                        className="h-52 w-full rounded-xl object-cover"
-                      />
+        const thumbnailCard = (
+          <section className="rounded-2xl border border-slate-200/80 bg-white p-5 sm:p-6 shadow-xs">
+            <div className="mb-4 flex items-center gap-2.5">
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-violet-50 text-violet-600">
+                <ImagePlus size={18} />
+              </div>
+              <div>
+                <h4 className="text-sm font-bold text-slate-800">
+                  Thumbnail{" "}
+                  <span className="text-xs font-medium text-slate-400">
+                    (Optional)
+                  </span>
+                </h4>
+                <p className="text-xs text-slate-500">Recommended 16:9 image</p>
+              </div>
+            </div>
 
-                      <div className="mt-3 flex items-center justify-between gap-3">
-                        <div className="min-w-0">
-                          <p className="truncate text-sm font-semibold text-slate-700">
-                            Course thumbnail
-                          </p>
-                          <p className="text-xs text-emerald-600">
-                            Image uploaded successfully
-                          </p>
-                        </div>
+            <input
+              ref={fileRef}
+              type="file"
+              accept="image/*"
+              hidden
+              onChange={pick((image) => setFieldValue("image", image))}
+            />
 
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setFieldValue("image", "");
-                            if (fileRef.current) {
-                              fileRef.current.value = "";
-                            }
-                          }}
-                          className="flex shrink-0 items-center gap-2 rounded-lg border border-red-200 bg-white px-3 py-2 text-xs font-semibold text-red-500 transition hover:bg-red-50"
-                        >
-                          <X size={15} />
-                          Remove
-                        </button>
-                      </div>
-                    </div>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => fileRef.current?.click()}
-                      className="group flex w-full flex-col items-center justify-center rounded-2xl border-2 border-dashed border-slate-300 bg-slate-50! px-5 py-10! text-center transition hover:border-indigo-400 hover:bg-indigo-50/50"
-                    >
-                      <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-indigo-100 text-indigo-600 transition group-hover:scale-110">
-                        <Upload size={25} />
-                      </div>
-
-                      <p className="text-sm font-bold text-slate-700">
-                        Click to upload course image
-                      </p>
-
-                      <p className="mt-2 text-xs text-slate-400">
-                        PNG, JPG or WEBP (Recommended 16:9)
-                      </p>
-                    </button>
-                  )}
-                </section>
-
-                {/* Submit */}
-                <div className="flex flex-col-reverse gap-3 border-t border-slate-100 pt-6 sm:flex-row sm:justify-end">
+            {values.image ? (
+              <div className="overflow-hidden rounded-xl border border-slate-200 bg-slate-50 p-2.5">
+                <img
+                  src={values.image}
+                  alt="Course preview"
+                  className="aspect-video w-full rounded-lg object-cover"
+                />
+                <div className="mt-2.5 flex items-center justify-between gap-2">
+                  <span className="text-xs font-medium text-emerald-600">
+                    Thumbnail ready
+                  </span>
                   <button
                     type="button"
-                    className="rounded-xl border border-slate-200 px-6 py-3 text-sm font-semibold text-slate-900! transition bg-slate-100! hover:bg-slate-50"
-                    disabled={isPending}
                     onClick={() => {
-                      resetForm();
-                      onCancel?.();
+                      setFieldValue("image", "");
+                      if (fileRef.current) fileRef.current.value = "";
                     }}
+                    className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-red-500 hover:bg-red-50"
                   >
-                    {isEdit ? "Cancel Edit" : "Cancel"}
-                  </button>
-
-                  <button
-                    type="submit"
-                    disabled={isPending}
-                    className="flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-7 py-3 text-sm font-semibold text-white shadow-lg shadow-indigo-200 transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60"
-                  >
-                    {isPending ? (
-                      <>
-                        <span className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
-                        {isEdit ? "Updating Course..." : "Creating Course..."}
-                      </>
-                    ) : (
-                      <>
-                        <BookOpen size={17} />
-                        {isEdit ? "Update Course" : "Create Course"}
-                      </>
-                    )}
+                    <X size={13} />
+                    Remove
                   </button>
                 </div>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => fileRef.current?.click()}
+                className="group flex w-full flex-col items-center justify-center rounded-xl border-2 border-dashed border-slate-200 bg-slate-50/70 px-4 py-7 text-center transition hover:border-indigo-400 hover:bg-indigo-50/40"
+              >
+                <div className="mb-2.5 flex h-11 w-11 items-center justify-center rounded-xl bg-indigo-100 text-indigo-600 transition group-hover:scale-105">
+                  <Upload size={20} />
+                </div>
+                <p className="text-xs font-bold text-slate-700">
+                  Click to upload image
+                </p>
+                <p className="mt-1 text-[11px] text-slate-400">
+                  PNG, JPG, or WEBP
+                </p>
+              </button>
+            )}
+          </section>
+        );
+
+        const actionsBar = (
+          <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+            <button
+              type="button"
+              className="rounded-xl border border-slate-200 bg-white px-5 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-100"
+              disabled={isPending}
+              onClick={() => {
+                resetForm();
+                onCancel?.();
+              }}
+            >
+              Cancel
+            </button>
+
+            <button
+              type="submit"
+              disabled={isPending}
+              className="inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-6 py-2.5 text-sm font-semibold text-white shadow-md shadow-indigo-200 transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              {isPending ? (
+                <>
+                  <span className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
+                  {isEdit ? "Updating..." : "Creating..."}
+                </>
+              ) : (
+                <>
+                  <Sparkles size={16} />
+                  {isEdit ? "Update Course" : "Publish Course"}
+                </>
+              )}
+            </button>
+          </div>
+        );
+
+        if (inModal) {
+          return (
+            <form onSubmit={handleSubmit} noValidate className="space-y-5 p-6">
+              {detailsCard}
+              {pricingCard}
+              {deliveryExamCard}
+              {thumbnailCard}
+              <div className="border-t border-slate-100 pt-4">{actionsBar}</div>
+            </form>
+          );
+        }
+
+        return (
+          <form onSubmit={handleSubmit} noValidate className="space-y-6">
+            <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-3">
+              <div className="space-y-6 lg:col-span-2">
+                {detailsCard}
+                {deliveryExamCard}
+              </div>
+              <div className="space-y-6">
+                {pricingCard}
+                {thumbnailCard}
+                <section className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs space-y-4">
+                  <div className="flex items-center justify-between text-xs text-slate-500">
+                    <span>Level</span>
+                    <span className="font-bold uppercase text-slate-800">
+                      {values.level}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between text-xs text-slate-500">
+                    <span>Mode</span>
+                    <span className="font-bold capitalize text-slate-800">
+                      {values.delivery_mode}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between text-xs text-slate-500">
+                    <span>Price</span>
+                    <span className="font-bold text-slate-800">
+                      {isFree
+                        ? "Free"
+                        : values.price
+                          ? `৳${Number(values.price).toLocaleString()}`
+                          : "—"}
+                    </span>
+                  </div>
+                  <div className="border-t border-slate-100 pt-4">
+                    {actionsBar}
+                  </div>
+                </section>
               </div>
             </div>
           </form>
