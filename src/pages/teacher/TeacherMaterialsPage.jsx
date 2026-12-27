@@ -38,7 +38,7 @@ export function TeacherMaterialsPage() {
   const [loading, setLoading] = useState(true);
 
   const [courseId, setCourseId] = useState("");
-  const [batchId, setBatchId] = useState("");
+  const [batchId, setBatchId] = useState("all_assigned");
   const [type, setType] = useState("note");
   const [title, setTitle] = useState("");
   const [chapter, setChapter] = useState("");
@@ -84,8 +84,12 @@ export function TeacherMaterialsPage() {
   );
 
   useEffect(() => {
-    if (batchId && !courseBatches.some((b) => String(b.id) === String(batchId))) {
-      setBatchId("");
+    if (
+      batchId &&
+      batchId !== "all_assigned" &&
+      !courseBatches.some((b) => String(b.id) === String(batchId))
+    ) {
+      setBatchId("all_assigned");
     }
   }, [courseBatches, batchId]);
 
@@ -108,9 +112,8 @@ export function TeacherMaterialsPage() {
     if (!courseId || !title.trim()) return;
     setSaving(true);
     try {
-      const res = await api.post("/api/teacher/materials", {
+      const payload = {
         course_id: Number(courseId),
-        batch_id: batchId ? Number(batchId) : null,
         type,
         title: title.trim(),
         chapter: chapter.trim() || null,
@@ -119,9 +122,24 @@ export function TeacherMaterialsPage() {
         external_url: externalUrl.trim() || null,
         attachment_name: attachment?.name || null,
         attachment_data: attachment?.data || null,
-      });
+      };
+      if (batchId === "all_assigned") {
+        if (courseBatches.length > 0) {
+          payload.batch_ids = courseBatches.map((b) => b.id);
+        } else {
+          payload.batch_id = null;
+        }
+      } else {
+        payload.batch_id = batchId ? Number(batchId) : null;
+      }
+
+      const res = await api.post("/api/teacher/materials", payload);
       const created = res.data?.data ?? res.data;
-      if (created) setMaterials((prev) => [created, ...prev]);
+      if (Array.isArray(created)) {
+        setMaterials((prev) => [...created, ...prev]);
+      } else if (created) {
+        setMaterials((prev) => [created, ...prev]);
+      }
       setTitle("");
       setChapter("");
       setDescription("");
@@ -202,11 +220,14 @@ export function TeacherMaterialsPage() {
             }))}
           />
           <SelectField
-            label="Batch (Optional)"
+            label="Target Batch"
             value={batchId}
             onChange={setBatchId}
             options={[
-              { value: "", label: "All Batches (Course-wide)" },
+              {
+                value: "all_assigned",
+                label: `All My Assigned Batches (${courseBatches.length})`,
+              },
               ...courseBatches.map((b) => ({
                 value: String(b.id),
                 label: b.code ? `${b.name} (${b.code})` : b.name,

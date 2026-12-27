@@ -42,8 +42,19 @@ function CourseRow({
     course.level ||
     "—";
 
-  const instructorName =
-    course.teacher || course.instructor?.name || "Assigned per batch";
+  const batchInstructors = (course.batches || []).flatMap((b) =>
+    (b.instructors || []).map((bi) => bi.instructor).filter(Boolean),
+  );
+  const uniqueNames = [...new Set(batchInstructors.map((i) => i.name).filter(Boolean))];
+  const uniqueEmails = [...new Set(batchInstructors.map((i) => i.email).filter(Boolean))];
+
+  const instructorName = uniqueNames.length
+    ? uniqueNames.join(", ")
+    : "Unassigned";
+
+  const instructorEmail = uniqueEmails.length
+    ? uniqueEmails.join(", ")
+    : "—";
 
   const originalPrice = course.originalPrice ?? course.old;
 
@@ -87,16 +98,29 @@ function CourseRow({
 
       {/* Course title */}
       <td className="min-w-[320px] px-3 py-4">
-        <p className="font-bold text-gray-900">
-          {course.title}
-        </p>
+        <div className="flex flex-wrap items-center gap-2">
+          <p className="font-bold text-gray-900">
+            {course.title}
+          </p>
+          <span
+            className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${
+              course.delivery_mode === "live"
+                ? "bg-rose-100 text-rose-700"
+                : course.delivery_mode === "mixed"
+                  ? "bg-amber-100 text-amber-700"
+                  : "bg-indigo-100 text-indigo-700"
+            }`}
+          >
+            {course.delivery_mode || "recorded"}
+          </span>
+        </div>
 
         <p className="mt-1 text-sm text-gray-500">
           Instructor: {instructorName}
         </p>
 
         <p className="text-sm text-gray-500">
-          Email: {course.teacherEmail || course.email || "—"}
+          Email: {instructorEmail}
         </p>
       </td>
 

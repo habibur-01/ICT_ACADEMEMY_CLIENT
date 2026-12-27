@@ -89,19 +89,18 @@ export default function AdminInstructorAssignmentsPage() {
 
   const handleAssign = async (e) => {
     e.preventDefault();
-    if (!selectedCourseId || !selectedInstructorId) {
-      errorToast("Please select both a course and an instructor.");
+    if (!selectedCourseId || !selectedBatchId || !selectedInstructorId) {
+      errorToast("Please select course, batch, and instructor.");
       return;
     }
 
     setSaving(true);
     try {
-      await api.put(`/api/admin/courses/${selectedCourseId}/instructor`, {
+      await api.post(`/api/admin/batches/${selectedBatchId}/instructors`, {
         instructor_id: Number(selectedInstructorId),
       });
-      successToast("Instructor assigned successfully");
+      successToast("Instructor assigned to batch successfully");
       setSelectedInstructorId("");
-      setSelectedBatchId("");
       await loadData();
     } catch (err) {
       errorToast(
@@ -109,6 +108,25 @@ export default function AdminInstructorAssignmentsPage() {
       );
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleRemoveFromBatch = async (batchId, instructorId, label) => {
+    const res = await confirmAction({
+      title: "Remove batch instructor?",
+      text: `Unassign ${label} from this batch?`,
+      confirmButtonText: "Remove",
+    });
+    if (!res.isConfirmed) return;
+
+    try {
+      await api.delete(`/api/admin/batches/${batchId}/instructors/${instructorId}`);
+      successToast("Instructor removed from batch");
+      await loadData();
+    } catch (err) {
+      errorToast(
+        err?.response?.data?.message || "Failed to remove batch instructor."
+      );
     }
   };
 
@@ -188,7 +206,10 @@ export default function AdminInstructorAssignmentsPage() {
             value={selectedCourseId}
             onChange={(val) => {
               setSelectedCourseId(val);
-              setSelectedBatchId("");
+              const firstBatch = batches.find(
+                (b) => String(b.course_id) === String(val)
+              );
+              setSelectedBatchId(firstBatch ? String(firstBatch.id) : "");
             }}
             options={courses.map((c) => ({
               value: String(c.id),
@@ -197,7 +218,8 @@ export default function AdminInstructorAssignmentsPage() {
           />
 
           <SelectField
-            label="Batch (Optional)"
+            label="Batch"
+            required
             searchable
             searchPlaceholder="Search batch..."
             placeholder={
@@ -205,7 +227,7 @@ export default function AdminInstructorAssignmentsPage() {
                 ? "Select a course first"
                 : courseBatches.length === 0
                   ? "No batches in this course"
-                  : "All / Select a batch"
+                  : "Select a batch"
             }
             disabled={!selectedCourseId || courseBatches.length === 0}
             value={selectedBatchId}
@@ -293,15 +315,33 @@ export default function AdminInstructorAssignmentsPage() {
                 filteredCourses.map((course) => {
                   const courseBatchList =
                     batchesByCourse.get(String(course.id)) || [];
-                  const assignedName =
-                    course.instructor?.name || course.teacher || null;
+                  const batchAssignments = courseBatchList.flatMap((b) =>
+                    (b.instructors || []).map((bi) => ({
+                      key: `${b.id}-${bi.id}`,
+                      batchId: b.id,
+                      batchName: b.name,
+                      instructorId: bi.instructor_id,
+                      name: bi.instructor?.name || "Instructor",
+                    }))
+                  );
 
                   return (
                     <tr key={course.id} className="hover:bg-slate-50">
                       <td className="px-3 py-3.5">
-                        <div className="flex items-center gap-2 font-bold text-gray-900">
+                        <div className="flex flex-wrap items-center gap-2 font-bold text-gray-900">
                           <BookOpen size={15} className="text-indigo-600" />
                           <span>{course.title}</span>
+                          <span
+                            className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${
+                              course.delivery_mode === "live"
+                                ? "bg-rose-100 text-rose-700"
+                                : course.delivery_mode === "mixed"
+                                  ? "bg-amber-100 text-amber-700"
+                                  : "bg-indigo-100 text-indigo-700"
+                            }`}
+                          >
+                            {course.delivery_mode || "recorded"}
+                          </span>
                         </div>
                       </td>
                       <td className="px-3 py-3.5">
@@ -314,7 +354,7 @@ export default function AdminInstructorAssignmentsPage() {
                             {courseBatchList.map((b) => (
                               <span
                                 key={b.id}
-                                className="rounded-md bg-slate-100 px-2 py-0.5 text-xs font-medium text-gray-700"
+                                className="rounded-md bg-slate-100 px-2 py-0.5 text-xs font-semibold text-gray-700"
                               >
                                 {b.name}
                               </span>
@@ -323,22 +363,67 @@ export default function AdminInstructorAssignmentsPage() {
                         )}
                       </td>
                       <td className="px-3 py-3.5">
-                        {assignedName ? (
-                          <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-700">
-                            <UserCheck size={13} />
-                            {assignedName}
-                          </span>
-                        ) : (
+                        {batchAssignments.length === 0 ? (
                           <span className="text-xs text-gray-400">
                             Unassigned
                           </span>
+                        ) : (
+                          <div className="flex flex-wrap gap-1.5">
+                            {batchAssignments.map((ba) => (
+                              <span
+                                key={ba.key}
+                                className="inline-flex items-center gap-1.5 rounded-full bg-indigo-50 px-3 py-1 text-xs font-semibold text-indigo-700"
+                              >
+                                <UserCheck size={12} />
+                                {ba.name}
+                                <span className="text-[10px] text-indigo-500">
+                                  ({ba.batchName})
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    handleRemoveFromBatch(
+                                      ba.batchId,
+                                      ba.instructorId,
+                                      ba.name
+                                    )
+                                  }
+                                  className="ml-0.5 text-indigo-400 hover:text-red-600"
+                                  title={`Remove ${ba.name} from ${ba.batchName}`}
+                                >
+                                  ×
+                                </button>
+                              </span>
+                            ))}
+                          </div>
                         )}
                       </td>
                       <td className="px-3 py-3.5 text-right">
-                        {course.instructor_id ? (
+                        {batchAssignments.length > 0 ? (
                           <button
                             type="button"
-                            onClick={() => handleRemove(course)}
+                            onClick={async () => {
+                              const ok = await confirmAction({
+                                title: "Remove all instructors?",
+                                text: `Unassign all batch instructors from "${course.title}"?`,
+                                confirmButtonText: "Remove All",
+                              });
+                              if (!ok.isConfirmed) return;
+                              setBusyCourseId(course.id);
+                              try {
+                                await Promise.all(
+                                  batchAssignments.map((ba) =>
+                                    api.delete(
+                                      `/api/admin/batches/${ba.batchId}/instructors/${ba.instructorId}`
+                                    )
+                                  )
+                                );
+                                successToast("Instructors removed");
+                                await loadData();
+                              } finally {
+                                setBusyCourseId(null);
+                              }
+                            }}
                             disabled={busyCourseId === course.id}
                             className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-red-600 hover:bg-red-50 disabled:opacity-50"
                           >

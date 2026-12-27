@@ -54,7 +54,6 @@ import { AdminAssignmentsPage } from "../pages/admin/AdminAssignmentsPage";
 import { TeacherLiveClassesPage } from "../pages/teacher/TeacherLiveClassesPage";
 import { TeacherResultsPage } from "../pages/teacher/TeacherResultsPage";
 import { TeacherAnnouncementsPage } from "../pages/teacher/TeacherAnnouncementsPage";
-import { TeacherDoubtsPage } from "../pages/teacher/TeacherDoubtsPage";
 import { TeacherDiscussionsPage } from "../pages/teacher/TeacherDiscussionsPage";
 import { TeacherSettingsPage } from "../pages/teacher/TeacherSettingsPage";
 import { TeacherAttendancePage } from "../pages/teacher/TeacherAttendancePage";
@@ -177,14 +176,12 @@ export function AppRoutes() {
         <Route path="results" element={<TeacherExamsPage mode="results" />} />
         {/* COMMUNICATION */}
         <Route path="announcements" element={<TeacherAnnouncementsPage />} />
-        <Route path="messages" element={<TeacherDoubtsPage />} />
         <Route path="discussions" element={<TeacherDiscussionsPage />} />
         {/* ACCOUNT */}
         <Route path="profile" element={<StudentProfilePage />} />
         <Route path="settings" element={<TeacherSettingsPage />} />
         {/* Legacy / Quick-access Routes */}
         <Route path="attendance" element={<TeacherAttendancePage />} />
-        <Route path="doubts" element={<TeacherDoubtsPage />} />
         <Route path="mcq-bank" element={<TeacherMcqBankPage />} />
       </Route>
 

@@ -115,6 +115,8 @@ export default function AdminBatchesPage() {
     );
   }
 
+  const liveCourses = courses.filter((c) => c.delivery_mode !== "recorded");
+
   const initialValues = editingBatch
     ? {
         course_id: String(editingBatch.course_id || ""),
@@ -127,10 +129,11 @@ export default function AdminBatchesPage() {
       }
     : {
         course_id:
-          courseFilter !== "all"
+          courseFilter !== "all" &&
+          liveCourses.some((c) => String(c.id) === String(courseFilter))
             ? String(courseFilter)
-            : courses[0]?.id
-              ? String(courses[0].id)
+            : liveCourses[0]?.id
+              ? String(liveCourses[0].id)
               : "",
         name: "",
         code: "",
@@ -143,6 +146,11 @@ export default function AdminBatchesPage() {
   const courseOptions = courses.map((c) => ({
     value: String(c.id),
     label: c.title,
+  }));
+
+  const liveCourseOptions = liveCourses.map((c) => ({
+    value: String(c.id),
+    label: `${c.title} (${(c.delivery_mode || "live").toUpperCase()})`,
   }));
 
   const statusOptions = [
@@ -237,12 +245,12 @@ export default function AdminBatchesPage() {
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
                   <SelectField
                     name="course_id"
-                    label="Course"
+                    label="Course (Live / Mixed Only)"
                     required
                     searchable
                     searchPlaceholder="Search course..."
-                    placeholder="Select a course"
-                    options={courseOptions}
+                    placeholder="Select a live/mixed course"
+                    options={editingBatch ? courseOptions : liveCourseOptions}
                   />
 
                   <FormInput

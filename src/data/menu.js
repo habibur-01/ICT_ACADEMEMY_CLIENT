@@ -221,8 +221,7 @@ export const TEACHER_SECTIONS = [
     heading: 'COMMUNICATION',
     items: [
       { to: '/teacher/announcements', label: 'Announcements', icon: Megaphone },
-      { to: '/teacher/messages', label: 'Messages', icon: MessageCircle },
-      { to: '/teacher/discussions', label: 'Discussions', icon: MessagesSquare },
+      { to: '/teacher/discussions', label: 'Batch Forum', icon: MessagesSquare },
     ],
   },
   {
