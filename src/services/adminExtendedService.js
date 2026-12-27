@@ -1,3 +1,5 @@
+import { api } from "../api/client";
+
 const lsGet = (k, fallback) => {
   try {
     const v = localStorage.getItem(k);
@@ -13,47 +15,80 @@ const lsSet = (k, v) => {
   } catch {}
 };
 
-export const fetchActivityLogs = async () => lsGet("admin_activity_logs", []);
+const toActivityLog = (l) => ({
+  id: l.id,
+  actorId: l.actor_id,
+  actorName: l.actor_name,
+  action: l.action,
+  entityType: l.entity_type,
+  entityLabel: l.entity_label,
+  createdAt: l.created_at,
+});
+
+export const fetchActivityLogs = async (params = {}) => {
+  const { data } = await api.get("/api/admin/activity-logs", { params });
+  const list = data?.data ?? data;
+  return Array.isArray(list) ? list.map(toActivityLog) : [];
+};
 
 export const logAdminActivity = async (entry) => {
-  const list = lsGet("admin_activity_logs", []);
-  const item = {
-    id: "log-" + Date.now(),
-    createdAt: new Date().toISOString(),
-    ...entry,
-  };
-  lsSet("admin_activity_logs", [item, ...list].slice(0, 200));
-  return item;
+  try {
+    const { data } = await api.post("/api/admin/activity-logs", {
+      actor_name: entry.actorName,
+      action: entry.action,
+      entity_type: entry.entityType,
+      entity_label: entry.entityLabel,
+    });
+    return toActivityLog(data?.data ?? data);
+  } catch {
+    return null;
+  }
 };
 
 export const deleteActivityLog = async (id) => {
-  lsSet(
-    "admin_activity_logs",
-    lsGet("admin_activity_logs", []).filter((x) => x.id !== id),
-  );
+  await api.delete(`/api/admin/activity-logs/${id}`);
 };
 
-export const fetchAnnouncements = async () => lsGet("admin_announcements", []);
+const toAnnouncement = (a) => ({
+  id: a.id,
+  title: a.title,
+  message: a.message,
+  audience: a.audience || "all",
+  priority: a.priority || "normal",
+  isActive: a.is_active !== false,
+  createdAt: a.created_at,
+});
+
+export const fetchAnnouncements = async () => {
+  const { data } = await api.get("/api/admin/announcements");
+  const list = data?.data ?? data;
+  return Array.isArray(list) ? list.map(toAnnouncement) : [];
+};
 
 export const createAnnouncement = async (payload) => {
-  const list = lsGet("admin_announcements", []);
-  const item = { id: "ann-" + Date.now(), createdAt: new Date().toISOString(), ...payload };
-  lsSet("admin_announcements", [item, ...list]);
-  return item;
+  const { data } = await api.post("/api/admin/announcements", {
+    title: payload.title,
+    message: payload.message,
+    audience: payload.audience || "all",
+    priority: payload.priority || "normal",
+    is_active: payload.isActive !== false,
+  });
+  return toAnnouncement(data?.data ?? data);
 };
 
 export const updateAnnouncement = async (id, patch) => {
-  lsSet(
-    "admin_announcements",
-    lsGet("admin_announcements", []).map((x) => (x.id === id ? { ...x, ...patch } : x)),
-  );
+  const body = {};
+  if (patch.title !== undefined) body.title = patch.title;
+  if (patch.message !== undefined) body.message = patch.message;
+  if (patch.audience !== undefined) body.audience = patch.audience;
+  if (patch.priority !== undefined) body.priority = patch.priority;
+  if (patch.isActive !== undefined) body.is_active = Boolean(patch.isActive);
+  const { data } = await api.patch(`/api/admin/announcements/${id}`, body);
+  return toAnnouncement(data?.data ?? data);
 };
 
 export const deleteAnnouncement = async (id) => {
-  lsSet(
-    "admin_announcements",
-    lsGet("admin_announcements", []).filter((x) => x.id !== id),
-  );
+  await api.delete(`/api/admin/announcements/${id}`);
 };
 
 export const fetchAssignments = async () => lsGet("admin_assignments", []);
@@ -116,21 +151,38 @@ export const savePlatformSetting = async (key, value) => {
   return settings;
 };
 
-export const fetchCmsSections = async () => lsGet("cms_sections", []);
+const toCmsSection = (s) => ({
+  id: s.section_key,
+  sectionKey: s.section_key,
+  title: s.title || "",
+  content: s.content || "",
+  ctaLabel: s.cta_label || "",
+  ctaUrl: s.cta_url || "",
+  isActive: s.is_active !== false,
+  updatedAt: s.updated_at,
+});
 
-export const saveCmsSection = async (section) => {
-  const list = lsGet("cms_sections", []);
-  const idx = list.findIndex((x) => x.id === section.id);
-  if (idx >= 0) list[idx] = { ...list[idx], ...section };
-  else list.push({ id: "cms-" + Date.now(), ...section });
-  lsSet("cms_sections", list);
+export const fetchCmsSections = async () => {
+  const { data } = await api.get("/api/admin/cms");
+  const list = data?.data ?? data;
+  return Array.isArray(list) ? list.map(toCmsSection) : [];
 };
 
-export const deleteCmsSection = async (id) => {
-  lsSet(
-    "cms_sections",
-    lsGet("cms_sections", []).filter((x) => x.id !== id),
-  );
+export const saveCmsSection = async (sectionKey, payload) => {
+  const key = typeof sectionKey === "string" ? sectionKey : sectionKey?.sectionKey;
+  const body = typeof sectionKey === "object" ? sectionKey : payload;
+  const { data } = await api.put(`/api/admin/cms/${key}`, {
+    title: body.title,
+    content: body.content || null,
+    cta_label: body.ctaLabel || null,
+    cta_url: body.ctaUrl || null,
+    is_active: body.isActive !== false,
+  });
+  return toCmsSection(data?.data ?? data);
+};
+
+export const deleteCmsSection = async (sectionKey) => {
+  await api.delete(`/api/admin/cms/${sectionKey}`);
 };
 
 export const fetchCoupons = async () => lsGet("admin_coupons", []);

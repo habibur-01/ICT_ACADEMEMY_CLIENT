@@ -37,164 +37,17 @@ import {
   Cell,
 } from "recharts";
 
-import { useAdminStats } from "../../hooks/admin/useAdminStats";
+import { useAdminDashboard } from "../../hooks/admin/useAdminStats";
 import { tkn } from "../../utils/format";
 
-// Demo analytics data.
-// Replace with API response when backend analytics is ready.
-const demoRevenue = [
-  { month: "Jan", revenue: 32000 },
-  { month: "Feb", revenue: 45000 },
-  { month: "Mar", revenue: 38000 },
-  { month: "Apr", revenue: 62000 },
-  { month: "May", revenue: 55000 },
-  { month: "Jun", revenue: 78000 },
-  { month: "Jul", revenue: 68000 },
-  { month: "Aug", revenue: 95000 },
-  { month: "Sep", revenue: 82000 },
-  { month: "Oct", revenue: 110000 },
-  { month: "Nov", revenue: 98000 },
-  { month: "Dec", revenue: 135000 },
-];
-
-const demoEnrollments = [
-  { name: "Physics", enrollments: 420 },
-  { name: "Chemistry", enrollments: 350 },
-  { name: "Mathematics", enrollments: 310 },
-  { name: "Biology", enrollments: 260 },
-  { name: "English", enrollments: 190 },
-];
-
-const demoRecentStudents = [
-  {
-    id: 1,
-    name: "Rahim Ahmed",
-    email: "rahim@example.com",
-    date: "Today",
-    status: "Active",
-  },
-  {
-    id: 2,
-    name: "Nusrat Jahan",
-    email: "nusrat@example.com",
-    date: "Today",
-    status: "Active",
-  },
-  {
-    id: 3,
-    name: "Sakib Hasan",
-    email: "sakib@example.com",
-    date: "Yesterday",
-    status: "Pending",
-  },
-  {
-    id: 4,
-    name: "Ayesha Akter",
-    email: "ayesha@example.com",
-    date: "Yesterday",
-    status: "Active",
-  },
-];
-
-const demoRecentEnrollments = [
-  {
-    id: 1,
-    student: "Rahim Ahmed",
-    course: "Complete Physics",
-    amount: 1200,
-    date: "Today",
-  },
-  {
-    id: 2,
-    student: "Nusrat Jahan",
-    course: "Higher Mathematics",
-    amount: 1500,
-    date: "Today",
-  },
-  {
-    id: 3,
-    student: "Sakib Hasan",
-    course: "Chemistry Masterclass",
-    amount: 1000,
-    date: "Yesterday",
-  },
-];
-
-const demoActivities = [
-  {
-    id: 1,
-    title: "New course submitted",
-    description: "Advanced Physics by Hasan Mahmud",
-    time: "10 minutes ago",
-    icon: BookOpen,
-    color: "bg-indigo-50 text-indigo-600",
-  },
-  {
-    id: 2,
-    title: "New student registered",
-    description: "Nusrat Jahan joined the platform",
-    time: "35 minutes ago",
-    icon: Users,
-    color: "bg-blue-50 text-blue-600",
-  },
-  {
-    id: 3,
-    title: "Payment received",
-    description: "Payment of ৳1,500 completed",
-    time: "1 hour ago",
-    icon: CreditCard,
-    color: "bg-emerald-50 text-emerald-600",
-  },
-  {
-    id: 4,
-    title: "New enrollment",
-    description: "Rahim enrolled in Complete Physics",
-    time: "2 hours ago",
-    icon: GraduationCap,
-    color: "bg-violet-50 text-violet-600",
-  },
-];
-
-const demoInstructors = [
-  {
-    id: 1,
-    name: "Hasan Mahmud",
-    subject: "Physics",
-    courses: 8,
-    students: 1250,
-    initials: "HM",
-  },
-  {
-    id: 2,
-    name: "Sarah Ahmed",
-    subject: "Mathematics",
-    courses: 6,
-    students: 980,
-    initials: "SA",
-  },
-  {
-    id: 3,
-    name: "Tanvir Hasan",
-    subject: "Chemistry",
-    courses: 5,
-    students: 850,
-    initials: "TH",
-  },
-  {
-    id: 4,
-    name: "Nadia Rahman",
-    subject: "Biology",
-    courses: 4,
-    students: 720,
-    initials: "NR",
-  },
-];
-
-const demoCourseDistribution = [
-  { name: "SSC", value: 45, color: "#6366f1" },
-  { name: "HSC", value: 35, color: "#10b981" },
-  { name: "Admission", value: 20, color: "#f59e0b" },
-];
+const activityIcons = {
+  course: BookOpen,
+  student: Users,
+  user: Users,
+  payment: CreditCard,
+  enrollment: GraduationCap,
+  exam: ClipboardList,
+};
 
 const statCards = [
   {
@@ -209,7 +62,7 @@ const statCards = [
     title: "Total Instructors",
     icon: UserRound,
     color: "violet",
-    path: "/admin/team",
+    path: "/admin/instructors",
   },
   {
     key: "courses",
@@ -374,6 +227,20 @@ function RevenueChart({ data }) {
   );
 }
 
+function EnrollmentTooltip({ active, payload }) {
+  if (!active || !payload?.length) return null;
+  const item = payload[0]?.payload;
+
+  return (
+    <div className="rounded-xl border border-slate-100 bg-white px-4 py-3 shadow-lg">
+      <p className="mb-1 text-xs font-medium text-slate-600">{item?.name}</p>
+      <p className="text-sm font-bold text-slate-800">
+        {payload[0].value} enrollments
+      </p>
+    </div>
+  );
+}
+
 function EnrollmentChart({ data }) {
   return (
     <div className="h-[280px] w-full">
@@ -393,6 +260,9 @@ function EnrollmentChart({ data }) {
             axisLine={false}
             tickLine={false}
             tick={{ fill: "#94a3b8", fontSize: 10 }}
+            tickFormatter={(value) =>
+              value && value.length > 10 ? `${value.slice(0, 9)}…` : value
+            }
             interval={0}
           />
 
@@ -402,7 +272,7 @@ function EnrollmentChart({ data }) {
             tick={{ fill: "#94a3b8", fontSize: 11 }}
           />
 
-          <Tooltip />
+          <Tooltip content={<EnrollmentTooltip />} />
 
           <Bar
             dataKey="enrollments"
@@ -417,22 +287,20 @@ function EnrollmentChart({ data }) {
 }
 
 export default function AdminOverviewPage() {
-  const { data: stats, isLoading, isError } = useAdminStats();
+  const { data: stats, isLoading, isError } = useAdminDashboard();
 
   // Support both direct stats and nested overview response.
   const overview = stats?.overview ?? stats ?? {};
 
   const pending = overview.pending ?? {};
 
-  // These sample datasets are used until the analytics API is connected.
-  const revenueData = stats?.monthlyRevenue ?? demoRevenue;
-  const enrollmentData = stats?.courseAnalytics ?? demoEnrollments;
-  const students = stats?.recentStudents ?? demoRecentStudents;
-  const enrollments = stats?.recentEnrollments ?? demoRecentEnrollments;
-  const activities = stats?.recentActivities ?? demoActivities;
-  const instructors = stats?.topInstructors ?? demoInstructors;
-  const distribution =
-    stats?.courseDistribution ?? demoCourseDistribution;
+  const revenueData = stats?.monthlyRevenue ?? [];
+  const enrollmentData = stats?.courseAnalytics ?? [];
+  const students = stats?.recentStudents ?? [];
+  const enrollments = stats?.recentEnrollments ?? [];
+  const activities = stats?.recentActivities ?? [];
+  const instructors = stats?.topInstructors ?? [];
+  const distribution = stats?.courseDistribution ?? [];
 
   const pendingItems = [
     {
@@ -639,7 +507,11 @@ export default function AdminOverviewPage() {
               </p>
             </div>
 
-            <EnrollmentChart data={enrollmentData} />
+            {enrollmentData.length === 0 ? (
+              <EmptyState message="No course enrollment data yet" />
+            ) : (
+              <EnrollmentChart data={enrollmentData} />
+            )}
           </div>
         </div>
       </section>
@@ -654,53 +526,59 @@ export default function AdminOverviewPage() {
             subtitle="Courses by academic level"
           />
 
-          <div className="relative h-[210px]">
-            <ResponsiveContainer width="100%" height="100%">
-              <PieChart>
-                <Pie
-                  data={distribution}
-                  dataKey="value"
-                  nameKey="name"
-                  cx="50%"
-                  cy="50%"
-                  innerRadius={58}
-                  outerRadius={85}
-                  paddingAngle={4}
-                  stroke="none"
-                >
-                  {distribution.map((entry, index) => (
-                    <Cell
-                      key={index}
-                      fill={entry.color}
-                    />
-                  ))}
-                </Pie>
-                <Tooltip />
-              </PieChart>
-            </ResponsiveContainer>
-          </div>
-
-          <div className="mt-2 space-y-3">
-            {distribution.map((item) => (
-              <div
-                key={item.name}
-                className="flex items-center justify-between"
-              >
-                <div className="flex items-center gap-2">
-                  <span
-                    className="h-2.5 w-2.5 rounded-full"
-                    style={{ backgroundColor: item.color }}
-                  />
-                  <span className="text-sm text-slate-600">
-                    {item.name}
-                  </span>
-                </div>
-                <span className="text-sm font-bold text-slate-800">
-                  {item.value}%
-                </span>
+          {distribution.length === 0 ? (
+            <EmptyState message="No courses available" />
+          ) : (
+            <>
+              <div className="relative h-[210px]">
+                <ResponsiveContainer width="100%" height="100%">
+                  <PieChart>
+                    <Pie
+                      data={distribution}
+                      dataKey="value"
+                      nameKey="name"
+                      cx="50%"
+                      cy="50%"
+                      innerRadius={58}
+                      outerRadius={85}
+                      paddingAngle={4}
+                      stroke="none"
+                    >
+                      {distribution.map((entry, index) => (
+                        <Cell
+                          key={index}
+                          fill={entry.color}
+                        />
+                      ))}
+                    </Pie>
+                    <Tooltip />
+                  </PieChart>
+                </ResponsiveContainer>
               </div>
-            ))}
-          </div>
+
+              <div className="mt-2 space-y-3">
+                {distribution.map((item) => (
+                  <div
+                    key={item.name}
+                    className="flex items-center justify-between"
+                  >
+                    <div className="flex items-center gap-2">
+                      <span
+                        className="h-2.5 w-2.5 rounded-full"
+                        style={{ backgroundColor: item.color }}
+                      />
+                      <span className="text-sm text-slate-600">
+                        {item.name}
+                      </span>
+                    </div>
+                    <span className="text-sm font-bold text-slate-800">
+                      {item.value}%
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </>
+          )}
         </div>
 
         {/* TOP INSTRUCTORS */}
@@ -708,11 +586,14 @@ export default function AdminOverviewPage() {
           <SectionHeading
             title="Top Instructors"
             subtitle="Instructors ranked by enrolled students"
-            action={<ViewAll to="/admin/team" />}
+            action={<ViewAll to="/admin/instructors" />}
           />
 
-          <div className="space-y-4">
-            {instructors.map((instructor, index) => (
+          {instructors.length === 0 ? (
+            <EmptyState message="No instructors found" />
+          ) : (
+            <div className="space-y-4">
+              {instructors.map((instructor, index) => (
               <div
                 key={instructor.id}
                 className="flex items-center gap-3 border-b border-slate-100 pb-4 last:border-0 last:pb-0"
@@ -744,8 +625,9 @@ export default function AdminOverviewPage() {
                   </p>
                 </div>
               </div>
-            ))}
-          </div>
+              ))}
+            </div>
+          )}
         </div>
       </section>
 
@@ -883,7 +765,10 @@ export default function AdminOverviewPage() {
         ) : (
           <div className="space-y-5">
             {activities.slice(0, 6).map((activity) => {
-              const Icon = activity.icon ?? Activity;
+              const Icon =
+                activity.icon ??
+                activityIcons[(activity.type || "").toLowerCase()] ??
+                Activity;
 
               return (
                 <div key={activity.id} className="flex items-start gap-3">

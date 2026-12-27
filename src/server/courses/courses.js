@@ -7,7 +7,8 @@ import {
 
 export const getCourses = async () => {
   const { data } = await api.get(COURSES_ENDPOINT);
-  return data;
+  const list = data?.data ?? data;
+  return Array.isArray(list) ? list : [];
 };
 
 export const getMyCourses = async () => {

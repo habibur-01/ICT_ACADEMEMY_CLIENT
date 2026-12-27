@@ -8,3 +8,10 @@ export function useAdminStats() {
     queryFn: adminService.getStats,
   });
 }
+
+export function useAdminDashboard() {
+  return useQuery({
+    queryKey: ["admin", "dashboard"],
+    queryFn: adminService.getDashboard,
+  });
+}

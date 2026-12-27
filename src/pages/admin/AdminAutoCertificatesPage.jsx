@@ -1,311 +1,364 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { Award, CheckCircle2, Loader2, Save, Sparkles } from "lucide-react";
-import { useAuth } from "../../context/AuthContext";
-import { fetchAllEnrollments, fetchAllUsers } from "../../services/lmsService";
-import { fetchAllCertificates, fetchPlatformSettings, issueCertificateRecord, logAdminActivity, savePlatformSetting } from "../../services/adminExtendedService";
-const DEFAULT_CONFIG = {
-	minCompletionPercent: 80,
-	requirePaid: true,
-	autoIssueEnabled: false
-};
+import { Award, CheckCircle2, Loader2, Save, Sparkles, Upload, X } from "lucide-react";
+import { useAdminCertificates } from "../../hooks/useCertificates";
+import { FormInput } from "../../components/ui";
+import { pick } from "../../utils/image";
+import CertificatePreview from "../../components/certificate/CertificatePreview";
+
 export function AdminAutoCertificatesPage() {
-	const { user, profile } = useAuth();
-	const [config, setConfig] = useState(DEFAULT_CONFIG);
-	const [enrollments, setEnrollments] = useState([]);
-	const [users, setUsers] = useState([]);
-	const [certificates, setCertificates] = useState([]);
-	const [loading, setLoading] = useState(true);
-	const [saving, setSaving] = useState(false);
-	const [issuing, setIssuing] = useState(false);
-	const [feedback, setFeedback] = useState(null);
-	useEffect(() => {
-		let active = true;
-		Promise.all([
-			fetchPlatformSettings().catch(() => []),
-			fetchAllEnrollments().catch(() => []),
-			fetchAllUsers().catch(() => []),
-			fetchAllCertificates().catch(() => [])
-		]).then(([settings, enrList, userList, certList]) => {
-			if (!active) return;
-			const rule = settings.find((s) => s.id === "cert_automation");
-			if (rule) {
-				try {
-					const parsed = JSON.parse(rule.valueJson);
-					setConfig({
-						minCompletionPercent: typeof parsed.minCompletionPercent === "number" ? Math.min(100, Math.max(0, parsed.minCompletionPercent)) : DEFAULT_CONFIG.minCompletionPercent,
-						requirePaid: typeof parsed.requirePaid === "boolean" ? parsed.requirePaid : DEFAULT_CONFIG.requirePaid,
-						autoIssueEnabled: rule.isEnabled
-					});
-				} catch {
-					setConfig({
-						...DEFAULT_CONFIG,
-						autoIssueEnabled: rule.isEnabled
-					});
-				}
-			}
-			setEnrollments(enrList);
-			setUsers(userList);
-			setCertificates(certList);
-		}).finally(() => {
-			if (active) setLoading(false);
-		});
-		return () => {
-			active = false;
-		};
-	}, []);
-	const userMap = useMemo(() => new Map(users.map((u) => [u.uid, u])), [users]);
-	const issuedKeys = useMemo(() => {
-		const set = new Set();
-		for (const c of certificates) {
-			if (c.status === "issued") {
-				set.add(`${c.studentId}::${c.courseId}`);
-			}
-		}
-		return set;
-	}, [certificates]);
-	const eligibleEnrollments = useMemo(() => {
-		return enrollments.filter((enr) => {
-			if (issuedKeys.has(`${enr.studentId}::${enr.courseId}`)) return false;
-			if (config.requirePaid && enr.paymentStatus !== "paid") return false;
-			return enr.progressPercent >= config.minCompletionPercent;
-		});
-	}, [
-		enrollments,
-		issuedKeys,
-		config.minCompletionPercent,
-		config.requirePaid
-	]);
-	const handleSaveRules = async (e) => {
-		e.preventDefault();
-		setSaving(true);
-		setFeedback(null);
-		const minPct = Math.min(100, Math.max(0, Math.round(config.minCompletionPercent)));
-		try {
-			await savePlatformSetting("cert_automation", {
-				key: "cert_automation",
-				label: "Automated Certificate Rules",
-				valueJson: JSON.stringify({
-					minCompletionPercent: minPct,
-					requirePaid: config.requirePaid,
-					autoIssueEnabled: config.autoIssueEnabled
-				}),
-				isEnabled: config.autoIssueEnabled
-			});
-			setConfig((prev) => ({
-				...prev,
-				minCompletionPercent: minPct
-			}));
-			setFeedback({
-				type: "ok",
-				text: "Automation rules saved successfully."
-			});
-			if (user && profile) {
-				void logAdminActivity({
-					actorId: user.uid,
-					actorName: profile.displayName,
-					action: "Updated certificate automation rules",
-					entityType: "setting",
-					entityLabel: `Min ${minPct}% · Paid required: ${config.requirePaid ? "Yes" : "No"}`
-				});
-			}
-		} catch {
-			setFeedback({
-				type: "err",
-				text: "Could not save automation rules."
-			});
-		} finally {
-			setSaving(false);
-		}
-	};
-	const handleAutoIssueBatch = async () => {
-		if (eligibleEnrollments.length === 0) return;
-		setIssuing(true);
-		setFeedback(null);
-		let issuedCount = 0;
-		const newlyIssued = [];
-		try {
-			for (const enr of eligibleEnrollments) {
-				const student = userMap.get(enr.studentId);
-				const created = await issueCertificateRecord({
-					studentId: enr.studentId,
-					studentName: student?.displayName ?? "Student",
-					courseId: enr.courseId,
-					courseTitle: enr.courseTitle,
-					track: enr.track,
-					completionPercent: enr.progressPercent,
-					source: "automated"
-				});
-				newlyIssued.push(created);
-				issuedCount += 1;
-			}
-			setCertificates((prev) => [...newlyIssued, ...prev]);
-			setFeedback({
-				type: "ok",
-				text: `Automatically issued ${issuedCount} certificate${issuedCount === 1 ? "" : "s"}.`
-			});
-			if (user && profile) {
-				void logAdminActivity({
-					actorId: user.uid,
-					actorName: profile.displayName,
-					action: "Auto-issued eligible certificates",
-					entityType: "certificate",
-					entityLabel: `${issuedCount} certificates issued`
-				});
-			}
-		} catch {
-			if (newlyIssued.length > 0) {
-				setCertificates((prev) => [...newlyIssued, ...prev]);
-			}
-			setFeedback({
-				type: "err",
-				text: `Stopped after issuing ${issuedCount} certificate${issuedCount === 1 ? "" : "s"}.`
-			});
-		} finally {
-			setIssuing(false);
-		}
-	};
-	return <div className="space-y-6">
-		<div className="flex flex-wrap items-end justify-between gap-4">
-			<div>
-				<h1 className="text-2xl font-extrabold tracking-tight text-[var(--tx)]">
-					Automated Certificates
-				</h1>
-				<p className="mt-1 text-sm text-[var(--mu)]">
-					Define eligibility rules and batch-issue completion certificates for qualifying students.
-				</p>
-			</div>
+  const {
+    settingsQuery,
+    eligibleQuery,
+    updateSettings,
+    issueEligible,
+  } = useAdminCertificates();
 
-			<Link to="/admin/certificates" className="rounded-lg border border-[var(--bd)] bg-[var(--cd)] px-3.5 py-2 text-xs font-semibold text-[var(--tx)] hover:border-[var(--ac)]">
-				← Issued Certificates
-			</Link>
-		</div>
+  const signatureRef = useRef(null);
+  const [form, setForm] = useState({
+    auto_issue_enabled: true,
+    min_completion_percent: "100",
+    require_active_enrollment: true,
+    academy_name: "ICT Academy",
+    certificate_title: "Certificate of Completion",
+    subtitle_text: "This is to certify that",
+    body_template:
+      "has successfully completed the course {course_title} with {completion_percent}% completion.",
+    signatory_name: "Director, ICT Academy",
+    signatory_title: "Authorized Signatory",
+    signature_image: "",
+    footer_note: "Verified by ICT Academy LMS",
+  });
 
-		{feedback && <div className={`rounded-lg border px-4 py-2.5 text-xs font-medium ${feedback.type === "ok" ? "bg-[var(--ok)]/10 border-[var(--ok)]/30 text-[var(--ok)]" : "bg-[var(--pr)]/10 border-[var(--pr)]/30 text-[var(--pr)]"}`}>
-			{feedback.text}
-		</div>}
+  useEffect(() => {
+    if (settingsQuery.data) {
+      const s = settingsQuery.data;
+      setForm({
+        auto_issue_enabled: Boolean(s.auto_issue_enabled),
+        min_completion_percent: String(s.min_completion_percent ?? 100),
+        require_active_enrollment: Boolean(s.require_active_enrollment),
+        academy_name: s.academy_name || "ICT Academy",
+        certificate_title: s.certificate_title || "Certificate of Completion",
+        subtitle_text: s.subtitle_text || "This is to certify that",
+        body_template:
+          s.body_template ||
+          "has successfully completed the course {course_title} with {completion_percent}% completion.",
+        signatory_name: s.signatory_name || "Director, ICT Academy",
+        signatory_title: s.signatory_title || "Authorized Signatory",
+        signature_image: s.signature_image || "",
+        footer_note: s.footer_note || "",
+      });
+    }
+  }, [settingsQuery.data]);
 
-		{loading ? <div className="flex items-center gap-2 py-12 text-sm text-[var(--mu)]">
-			<Loader2 className="h-4 w-4 animate-spin text-[var(--ok)]" />
-			Loading automation rules…
-		</div> : <div className="grid grid-cols-1 lg:grid-cols-5 gap-6">
-			<form onSubmit={handleSaveRules} className="lg:col-span-2 rounded-2xl border border-[var(--bd)] bg-[var(--cd)] p-6 space-y-5 h-fit">
-				<div>
-					<h2 className="text-base font-bold text-[var(--tx)]">Eligibility Rules</h2>
-					<p className="text-xs text-[var(--mu)] mt-0.5">
-						Stored in platform settings and applied when running batch issuance.
-					</p>
-				</div>
+  const eligible = Array.isArray(eligibleQuery.data) ? eligibleQuery.data : [];
 
-				<div>
-					<label className="block text-xs font-semibold text-[var(--tx)] mb-1.5">
-						Minimum Course Completion (%)
-					</label>
-					<div className="flex items-center gap-3">
-						<input type="range" min={0} max={100} step={5} value={config.minCompletionPercent} onChange={(e) => setConfig((prev) => ({
-							...prev,
-							minCompletionPercent: Number(e.target.value)
-						}))} className="flex-1 accent-[var(--ac)]" />
-						<span className="w-12 rounded-lg border border-[var(--bd)] bg-[var(--bg)] px-2 py-1 text-center text-xs font-bold text-[var(--tx)] tabular-nums">
-							{config.minCompletionPercent}%
-						</span>
-					</div>
-				</div>
+  const handleSave = (e) => {
+    e.preventDefault();
+    updateSettings.mutate({
+      auto_issue_enabled: form.auto_issue_enabled,
+      min_completion_percent: Math.min(
+        100,
+        Math.max(1, Number(form.min_completion_percent) || 100)
+      ),
+      require_active_enrollment: form.require_active_enrollment,
+      academy_name: form.academy_name.trim(),
+      certificate_title: form.certificate_title.trim(),
+      subtitle_text: form.subtitle_text.trim(),
+      body_template: form.body_template.trim(),
+      signatory_name: form.signatory_name.trim(),
+      signatory_title: form.signatory_title.trim(),
+      signature_image: form.signature_image || null,
+      footer_note: form.footer_note.trim() || null,
+    });
+  };
 
-				<label className="flex items-start gap-3 rounded-xl border border-[var(--bd)] bg-[var(--bg)] p-3.5 cursor-pointer">
-					<input type="checkbox" checked={config.requirePaid} onChange={(e) => setConfig((prev) => ({
-						...prev,
-						requirePaid: e.target.checked
-					}))} className="mt-0.5 accent-[var(--ok)]" />
-					<div>
-						<p className="text-xs font-bold text-[var(--tx)]">Require Verified Paid Enrollment</p>
-						<p className="text-[11px] text-[var(--mu)] mt-0.5">
-							Skip pending or refunded enrollments during automated certificate issuance.
-						</p>
-					</div>
-				</label>
+  if (settingsQuery.isLoading) {
+    return (
+      <div className="flex items-center gap-2 p-6 text-sm text-gray-500">
+        <Loader2 size={16} className="animate-spin text-indigo-600" />
+        Loading certificate automation settings...
+      </div>
+    );
+  }
 
-				<label className="flex items-start gap-3 rounded-xl border border-[var(--bd)] bg-[var(--bg)] p-3.5 cursor-pointer">
-					<input type="checkbox" checked={config.autoIssueEnabled} onChange={(e) => setConfig((prev) => ({
-						...prev,
-						autoIssueEnabled: e.target.checked
-					}))} className="mt-0.5 accent-[var(--ok)]" />
-					<div>
-						<p className="text-xs font-bold text-[var(--tx)]">Enable Automation Policy</p>
-						<p className="text-[11px] text-[var(--mu)] mt-0.5">
-							Marks automated issuance active for admins running scheduled verification.
-						</p>
-					</div>
-				</label>
+  return (
+    <div className="min-h-screen space-y-6 bg-slate-50 p-4 sm:p-6">
+      {/* Header */}
+      <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl bg-white px-5 py-4 shadow-sm">
+        <div className="flex items-center gap-3">
+          <Sparkles size={22} className="text-indigo-600" />
+          <div>
+            <h1 className="text-xl font-bold text-gray-900">
+              Automated Certificates & Format
+            </h1>
+            <p className="text-xs text-gray-500">
+              Configure automatic course-completion rules and customize the
+              fixed certificate template text.
+            </p>
+          </div>
+        </div>
 
-				<button type="submit" disabled={saving} className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-[var(--ac)] hover:opacity-90 px-4 py-2.5 text-xs font-semibold text-white">
-					{saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
-					Save Rules
-				</button>
-			</form>
+        <Link
+          to="/admin/certificates"
+          className="inline-flex items-center gap-2 rounded-lg border border-gray-200 px-4 py-2 text-xs font-semibold text-gray-700 hover:bg-gray-50"
+        >
+          <Award size={15} />
+          All Certificates
+        </Link>
+      </div>
 
-			<section className="lg:col-span-3 rounded-2xl border border-[var(--bd)] bg-[var(--cd)] overflow-hidden flex flex-col">
-				<div className="flex flex-wrap items-center justify-between gap-3 px-6 py-4 border-b border-[var(--bd)]">
-					<div>
-						<h2 className="text-base font-bold text-[var(--tx)]">
-							Eligible Students ({eligibleEnrollments.length})
-						</h2>
-						<p className="text-xs text-[var(--mu)] mt-0.5">
-							Enrollments meeting ≥ {config.minCompletionPercent}% completion
-							{config.requirePaid ? " with paid status" : ""} and no active certificate yet.
-						</p>
-					</div>
+      {/* Rules + Template Form & Live Preview */}
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
+        <form
+          onSubmit={handleSave}
+          className="space-y-5 rounded-xl bg-white p-6 shadow-sm"
+        >
+          <h2 className="text-base font-bold text-gray-900">
+            1. Completion Rules
+          </h2>
 
-					<button type="button" disabled={issuing || eligibleEnrollments.length === 0} onClick={handleAutoIssueBatch} className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--ok)] hover:opacity-90 px-4 py-2 text-xs font-semibold text-white disabled:opacity-50">
-						{issuing ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}
-						Auto-Issue Eligible ({eligibleEnrollments.length})
-					</button>
-				</div>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <FormInput
+              label="Minimum Completion (%)"
+              type="number"
+              min={1}
+              max={100}
+              required
+              value={form.min_completion_percent}
+              onChange={(e) =>
+                setForm({ ...form, min_completion_percent: e.target.value })
+              }
+            />
 
-				{eligibleEnrollments.length === 0 ? <div className="flex-1 flex flex-col items-center justify-center py-16 px-6 text-center">
-					<CheckCircle2 className="h-8 w-8 text-[var(--ok)] mb-2" />
-					<p className="text-sm font-semibold text-[var(--tx)]">No pending eligible students</p>
-					<p className="text-xs text-[var(--mu)] mt-1">
-						All qualifying enrollments already have active certificates, or try lowering the threshold.
-					</p>
-				</div> : <div className="overflow-x-auto">
-					<table className="w-full min-w-[540px] text-left text-sm">
-						<thead>
-							<tr className="border-b border-[var(--bd)] bg-[var(--bg)] text-xs font-semibold text-[var(--mu)]">
-								<th className="px-5 py-3">Student</th>
-								<th className="px-4 py-3">Course</th>
-								<th className="px-4 py-3 text-center">Progress</th>
-								<th className="px-5 py-3 text-right">Payment</th>
-							</tr>
-						</thead>
-						<tbody className="divide-y divide-[var(--bd)]">
-							{eligibleEnrollments.map((enr) => {
-								const student = userMap.get(enr.studentId);
-								return <tr key={enr.id} className="hover:bg-[var(--bg)]/50">
-									<td className="px-5 py-3">
-										<p className="font-semibold text-[var(--tx)]">
-											{student?.displayName ?? "Student"}
-										</p>
-										<p className="text-[11px] text-[var(--mu)]">{student?.email ?? enr.studentId}</p>
-									</td>
-									<td className="px-4 py-3 text-xs text-[var(--tx)]">
-										{enr.courseTitle} ({enr.track})
-									</td>
-									<td className="px-4 py-3 text-center">
-										<span className="inline-flex items-center gap-1 text-xs font-bold text-[var(--ok)] tabular-nums">
-											<Award className="h-3.5 w-3.5" />
-											{enr.progressPercent}%
-										</span>
-									</td>
-									<td className="px-5 py-3 text-right text-xs font-semibold capitalize text-[var(--mu)]">
-										{enr.paymentStatus}
-									</td>
-								</tr>;
-							})}
-						</tbody>
-					</table>
-				</div>}
-			</section>
-		</div>}
-	</div>;
+            <div className="flex flex-col justify-end space-y-2 pb-1">
+              <label className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-gray-700">
+                <input
+                  type="checkbox"
+                  checked={form.auto_issue_enabled}
+                  onChange={(e) =>
+                    setForm({ ...form, auto_issue_enabled: e.target.checked })
+                  }
+                />
+                Auto-issue when student completes course
+              </label>
+
+              <label className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-gray-700">
+                <input
+                  type="checkbox"
+                  checked={form.require_active_enrollment}
+                  onChange={(e) =>
+                    setForm({
+                      ...form,
+                      require_active_enrollment: e.target.checked,
+                    })
+                  }
+                />
+                Require active/paid enrollment
+              </label>
+            </div>
+          </div>
+
+          <hr className="border-gray-100" />
+
+          <h2 className="text-base font-bold text-gray-900">
+            2. Certificate Format Texts
+          </h2>
+
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <FormInput
+              label="Academy / Organization Name"
+              required
+              value={form.academy_name}
+              onChange={(e) =>
+                setForm({ ...form, academy_name: e.target.value })
+              }
+            />
+            <FormInput
+              label="Certificate Title"
+              required
+              value={form.certificate_title}
+              onChange={(e) =>
+                setForm({ ...form, certificate_title: e.target.value })
+              }
+            />
+            <FormInput
+              label="Subtitle (Before Student Name)"
+              required
+              value={form.subtitle_text}
+              onChange={(e) =>
+                setForm({ ...form, subtitle_text: e.target.value })
+              }
+            />
+            <FormInput
+              label="Signatory Name"
+              required
+              value={form.signatory_name}
+              onChange={(e) =>
+                setForm({ ...form, signatory_name: e.target.value })
+              }
+            />
+            <FormInput
+              label="Signatory Title"
+              required
+              value={form.signatory_title}
+              onChange={(e) =>
+                setForm({ ...form, signatory_title: e.target.value })
+              }
+            />
+            <FormInput
+              label="Footer Note (Optional)"
+              value={form.footer_note}
+              onChange={(e) =>
+                setForm({ ...form, footer_note: e.target.value })
+              }
+            />
+          </div>
+
+          <FormInput
+            as="textarea"
+            label="Body Text Template"
+            rows={3}
+            required
+            value={form.body_template}
+            onChange={(e) =>
+              setForm({ ...form, body_template: e.target.value })
+            }
+            helperText="Available placeholders: {course_title} and {completion_percent}"
+          />
+
+          <div className="space-y-2">
+            <label className="block text-sm font-semibold text-slate-700">
+              Digital Signature Image (Optional)
+            </label>
+            <input
+              ref={signatureRef}
+              type="file"
+              accept="image/*"
+              hidden
+              onChange={pick((img) =>
+                setForm((prev) => ({ ...prev, signature_image: img }))
+              )}
+            />
+            {form.signature_image ? (
+              <div className="flex items-center justify-between rounded-xl border border-slate-200 bg-slate-50 p-3">
+                <img
+                  src={form.signature_image}
+                  alt="Signature preview"
+                  className="h-12 max-w-[180px] object-contain"
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    setForm((prev) => ({ ...prev, signature_image: "" }));
+                    if (signatureRef.current) signatureRef.current.value = "";
+                  }}
+                  className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-white px-3 py-1.5 text-xs font-semibold text-red-600 hover:bg-red-50"
+                >
+                  <X size={14} />
+                  Remove
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => signatureRef.current?.click()}
+                className="flex w-full items-center justify-center gap-2 rounded-xl border-2 border-dashed border-slate-300 bg-slate-50 px-4 py-4 text-xs font-semibold text-slate-600 hover:border-indigo-400 hover:text-indigo-600"
+              >
+                <Upload size={16} />
+                Upload Digital Signature (PNG with transparent background recommended)
+              </button>
+            )}
+          </div>
+
+          <div className="flex justify-end">
+            <button
+              type="submit"
+              disabled={updateSettings.isPending}
+              className="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-6 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-indigo-700 disabled:opacity-60"
+            >
+              <Save size={16} />
+              {updateSettings.isPending ? "Saving..." : "Save Format & Rules"}
+            </button>
+          </div>
+        </form>
+
+        {/* Live Preview */}
+        <div className="space-y-4">
+          <div className="rounded-xl bg-white p-5 shadow-sm">
+            <h2 className="mb-4 text-sm font-bold uppercase tracking-wide text-gray-500">
+              Live Certificate Preview
+            </h2>
+            <CertificatePreview
+              template={form}
+              studentName="Rafiq Hasan"
+              courseTitle="HSC ICT Complete Course"
+              completionPercent={100}
+              certificateCode="ICT-2026-1-1-DEMO"
+            />
+          </div>
+        </div>
+      </div>
+
+      {/* Eligible Students */}
+      <div className="rounded-xl bg-white p-6 shadow-sm">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="text-base font-bold text-gray-900">
+              Eligible Students Ready for Certificate ({eligible.length})
+            </h2>
+            <p className="text-xs text-gray-500">
+              Students who met the {form.min_completion_percent}% completion
+              threshold and do not have an issued certificate yet.
+            </p>
+          </div>
+
+          <button
+            type="button"
+            disabled={eligible.length === 0 || issueEligible.isPending}
+            onClick={() => issueEligible.mutate()}
+            className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
+          >
+            <CheckCircle2 size={16} />
+            {issueEligible.isPending
+              ? "Issuing..."
+              : `Issue All (${eligible.length})`}
+          </button>
+        </div>
+
+        {eligible.length === 0 ? (
+          <p className="rounded-lg border border-dashed border-gray-200 p-8 text-center text-sm text-gray-400">
+            No pending eligible enrollments right now.
+          </p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[600px] border-collapse text-left text-sm">
+              <thead>
+                <tr className="border-b border-gray-200 text-xs font-bold uppercase text-gray-600">
+                  <th className="px-3 py-2.5">Student</th>
+                  <th className="px-3 py-2.5">Course</th>
+                  <th className="px-3 py-2.5">Completion</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-gray-200">
+                {eligible.map((item, idx) => (
+                  <tr key={`${item.user_id}-${item.course_id}-${idx}`}>
+                    <td className="px-3 py-3 font-semibold text-gray-900">
+                      {item.student?.name || `Student #${item.user_id}`}
+                    </td>
+                    <td className="px-3 py-3 text-gray-700">
+                      {item.course?.title || `Course #${item.course_id}`}
+                    </td>
+                    <td className="px-3 py-3 font-semibold text-emerald-600">
+                      {item.completion_percent}%
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+    </div>
+  );
 }

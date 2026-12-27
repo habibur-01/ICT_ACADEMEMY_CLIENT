@@ -3,6 +3,7 @@ import { Formik } from "formik";
 
 import { instructorSchema } from "../../utils/validation";
 import { pick } from "../../utils/image";
+import { FormInput } from "../ui";
 
 const initialValues = {
   name: "",
@@ -26,43 +27,21 @@ export default function InstructorForm({
     >
       {({
         values,
-        errors,
-        touched,
-        handleChange,
-        handleBlur,
         handleSubmit,
         setFieldValue,
       }) => (
-        <form className="c" onSubmit={handleSubmit} noValidate>
+        <form className="c space-y-3" onSubmit={handleSubmit} noValidate>
           <h3>শিক্ষক যোগ করুন</h3>
 
-          <input
+          <FormInput
             name="name"
             placeholder="নাম"
-            value={values.name}
-            onChange={handleChange}
-            onBlur={handleBlur}
           />
 
-          {touched.name && errors.name && (
-            <span className="field-err">
-              {errors.name}
-            </span>
-          )}
-
-          <input
+          <FormInput
             name="role"
             placeholder="পরিচিতি (যেমন: ICT Specialist)"
-            value={values.role}
-            onChange={handleChange}
-            onBlur={handleBlur}
           />
-
-          {touched.role && errors.role && (
-            <span className="field-err">
-              {errors.role}
-            </span>
-          )}
 
           <input
             type="file"

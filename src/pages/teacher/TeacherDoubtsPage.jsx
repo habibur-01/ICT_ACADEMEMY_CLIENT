@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Loader2, Send } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
-import { answerDoubtTicket, fetchAllDoubts } from "../../services/lmsService";
+import { api } from "../../api/client";
 export function TeacherDoubtsPage() {
   const { user, profile } = useAuth();
   const [doubts, setDoubts] = useState([]);
@@ -10,11 +10,17 @@ export function TeacherDoubtsPage() {
   const [loading, setLoading] = useState(true);
   useEffect(() => {
     let active = true;
-    fetchAllDoubts().then((list) => {
-      if (active) setDoubts(list);
-    }).finally(() => {
-      if (active) setLoading(false);
-    });
+    api
+      .get("/api/teacher/support")
+      .then((res) => {
+        if (!active) return;
+        const list = res.data?.data ?? res.data ?? [];
+        setDoubts(Array.isArray(list) ? list : []);
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (active) setLoading(false);
+      });
     return () => {
       active = false;
     };
@@ -25,7 +31,7 @@ export function TeacherDoubtsPage() {
     if (!text) return;
     setSavingId(ticket.id);
     try {
-      await answerDoubtTicket(ticket.id, text, user.uid, profile.displayName);
+      await api.patch(`/api/teacher/support/${ticket.id}/reply`, { answer: text });
       setDoubts((prev) => prev.map((d) => d.id === ticket.id ? {
         ...d,
         answer: text,

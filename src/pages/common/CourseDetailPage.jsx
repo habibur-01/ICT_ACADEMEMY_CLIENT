@@ -4,6 +4,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Loader2, ShoppingCart } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { useCart } from "../../context/CartContext";
+import { FormInput, SelectField } from "../../components/ui";
 import { useCourses, useMyCourses } from "../../hooks/useCourses";
 import { LV, CHS, CH } from "../../data/constants";
 import { tkn } from "../../utils/format";
@@ -28,6 +29,9 @@ export function CourseDetailPage() {
   const [paymentMethods, setPaymentMethods] = useState([]);
   const [paymentMethod, setPaymentMethod] = useState("");
   const [paymentRef, setPaymentRef] = useState("");
+  const [couponInput, setCouponInput] = useState("");
+  const [couponCode, setCouponCode] = useState("");
+  const [couponError, setCouponError] = useState("");
   const [quote, setQuote] = useState(null);
   const [checkoutOpen, setCheckoutOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -44,13 +48,23 @@ export function CourseDetailPage() {
   useEffect(() => {
     if (!checkoutOpen || !c) return;
     let active = true;
-    quoteCheckout([Number(c.id)]).then((result) => {
-      if (active) setQuote(result);
-    }).catch((error) => {
-      if (active) se(error.response?.data?.message || "কোর্সের মূল্য হিসাব করা যায়নি।");
-    });
+    setCouponError("");
+    quoteCheckout([Number(c.id)], couponCode || undefined)
+      .then((result) => {
+        if (active) setQuote(result);
+      })
+      .catch((error) => {
+        if (!active) return;
+        const msg = error.response?.data?.message || "কোর্সের মূল্য হিসাব করা যায়নি।";
+        if (couponCode) {
+          setCouponError(msg);
+          setCouponCode("");
+        } else {
+          se(msg);
+        }
+      });
     return () => { active = false; };
-  }, [checkoutOpen, c?.id]);
+  }, [checkoutOpen, c?.id, couponCode]);
 
   const submitDirectPayment = async (event) => {
     event.preventDefault();
@@ -67,6 +81,7 @@ export function CourseDetailPage() {
         course_ids: [Number(c.id)],
         method: quote.total === 0 ? "free" : selectedMethod?.code,
         trx: quote.total === 0 ? undefined : paymentRef.trim(),
+        ...(couponCode ? { coupon_code: couponCode } : {}),
       });
       await removeCourseFromCart(Number(c.id)).catch(() => {});
       await queryClient.invalidateQueries({ queryKey: ["my"] });
@@ -157,13 +172,76 @@ export function CourseDetailPage() {
                   সরাসরি ভর্তি হন
                 </button>
               ) : (
-                <form onSubmit={submitDirectPayment} className="space-y-2">
-                  <p className="text-xs text-[var(--mu)]">মোট: ৳{(quote?.total ?? c.price).toLocaleString()}</p>
-                  {quote?.discount_amount > 0 && <p className="text-xs text-[var(--ok)]">Discount: ৳{quote.discount_amount.toLocaleString()}</p>}
-                  <select value={paymentMethod} onChange={(event) => setPaymentMethod(event.target.value)} disabled={!paymentMethods.length} className="w-full px-[13px] py-[11px] rounded-[10px] border border-[var(--bd)] bg-[var(--bg)] text-[var(--tx)] disabled:opacity-60">
-                    <option value="">{paymentMethods.length ? "Payment method নির্বাচন করুন" : "কোনো payment method চালু নেই"}</option>
-                    {paymentMethods.map((method) => <option key={method.code} value={method.code}>{method.name}</option>)}
-                  </select>
+                <form onSubmit={submitDirectPayment} className="space-y-3">
+                  <div className="flex gap-2">
+                    <input
+                      value={couponInput}
+                      onChange={(event) => setCouponInput(event.target.value.toUpperCase())}
+                      placeholder="Coupon code"
+                      className="min-w-0 flex-1 rounded-[10px] border border-[var(--bd)] bg-[var(--bg)] px-3 py-2 text-xs uppercase text-[var(--tx)]"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCouponError("");
+                        setCouponCode(couponInput.trim().toUpperCase());
+                      }}
+                      disabled={!couponInput.trim()}
+                      className="rounded-[10px] border border-[var(--bd)] px-3 text-xs font-semibold text-[var(--tx)] disabled:opacity-50"
+                    >
+                      Apply
+                    </button>
+                    {couponCode && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setCouponCode("");
+                          setCouponInput("");
+                          setCouponError("");
+                        }}
+                        className="text-xs font-semibold text-red-500"
+                      >
+                        Remove
+                      </button>
+                    )}
+                  </div>
+
+                  {couponError && (
+                    <p className="text-xs text-[var(--pr)]">{couponError}</p>
+                  )}
+
+                  <div className="rounded-lg border border-[var(--bd)] bg-[var(--bg)]/60 p-3 space-y-1 text-xs">
+                    <div className="flex justify-between text-[var(--mu)]">
+                      <span>পূর্বের মূল্য:</span>
+                      <span className={quote?.discount_amount > 0 ? "line-through" : ""}>
+                        ৳{(quote?.subtotal ?? c.price).toLocaleString()}
+                      </span>
+                    </div>
+                    {quote?.discount_amount > 0 && (
+                      <div className="flex justify-between font-semibold text-[var(--ok)]">
+                        <span>কুপন ছাড় ({quote.coupon_code}):</span>
+                        <span>-৳{quote.discount_amount.toLocaleString()}</span>
+                      </div>
+                    )}
+                    <div className="flex justify-between border-t border-[var(--bd)] pt-1 text-sm font-bold text-[var(--tx)]">
+                      <span>সর্বমোট:</span>
+                      <span>
+                        {(quote?.total ?? c.price) === 0
+                          ? "ফ্রি"
+                          : `৳${(quote?.total ?? c.price).toLocaleString()}`}
+                      </span>
+                    </div>
+                  </div>
+                  <SelectField
+                    value={paymentMethod}
+                    onChange={setPaymentMethod}
+                    disabled={!paymentMethods.length}
+                    placeholder={paymentMethods.length ? "Payment method নির্বাচন করুন" : "কোনো payment method চালু নেই"}
+                    options={paymentMethods.map((method) => ({
+                      value: method.code,
+                      label: method.name,
+                    }))}
+                  />
                   {selectedMethod && <div className="rounded-lg border border-[var(--bd)] p-3 text-xs">
                       <div className="flex items-center gap-2">
                         {selectedMethod.logo_url && <img src={selectedMethod.logo_url} alt={selectedMethod.name} className="h-8 w-8 object-contain" />}
@@ -173,7 +251,14 @@ export function CourseDetailPage() {
                       <p className="mt-1">{selectedMethod.instructions}</p>
                     </div>}
                   {!paymentMethods.length && <p className="text-xs text-[var(--pr)]">Admin এখনো কোনো payment method চালু করেননি।</p>}
-                  {quote?.total > 0 && <input value={paymentRef} onChange={(event) => setPaymentRef(event.target.value)} maxLength={100} placeholder="Transaction ID" className="w-full px-[13px] py-[11px] rounded-[10px] border border-[var(--bd)] bg-[var(--bg)] text-[var(--tx)]" />}
+                  {quote?.total > 0 && (
+                    <FormInput
+                      value={paymentRef}
+                      onChange={(event) => setPaymentRef(event.target.value)}
+                      maxLength={100}
+                      placeholder="Transaction ID"
+                    />
+                  )}
                   <button type="submit" disabled={submitting || !quote || (quote.total > 0 && !selectedMethod)} className="w-full inline-flex items-center justify-center gap-2 bg-[var(--pr)] text-white border-0 rounded-[10px] px-[18px] py-[9px] font-semibold text-[15px] cursor-pointer disabled:opacity-60">
                     {submitting && <Loader2 size={16} className="animate-spin" />}{submitting ? "প্রসেস হচ্ছে..." : "পেমেন্ট জমা দিন"}
                   </button>

@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 
 import { questionSchema } from "../../utils/validation";
+import { FormInput } from "../ui";
 
 const initialValues = {
   q: "",
@@ -54,8 +55,6 @@ export default function QuestionForm({
         values,
         errors,
         touched,
-        handleChange,
-        handleBlur,
         handleSubmit,
         setFieldValue,
       }) => (
@@ -104,26 +103,13 @@ export default function QuestionForm({
                 <span className="text-xs text-red-500">*</span>
               </div>
 
-              <textarea
+              <FormInput
+                as="textarea"
                 id="question"
                 name="q"
                 rows={3}
                 placeholder="Write your question here..."
-                value={values.q}
-                onChange={handleChange}
-                onBlur={handleBlur}
-                className={`w-full resize-y rounded-xl border bg-slate-50 px-4 py-3.5 text-sm leading-6 text-slate-700 outline-none transition placeholder:text-slate-400 focus:bg-white focus:ring-4 ${
-                  touched.q && errors.q
-                    ? "border-red-400 focus:border-red-400 focus:ring-red-100"
-                    : "border-slate-200 focus:border-indigo-500 focus:ring-indigo-100"
-                }`}
               />
-
-              {touched.q && errors.q && (
-                <p className="mt-1.5 text-xs font-medium text-red-500">
-                  {errors.q}
-                </p>
-              )}
             </section>
 
             {/* OPTIONS */}
@@ -200,13 +186,10 @@ export default function QuestionForm({
                           </button>
                         </div>
 
-                        <input
+                        <FormInput
                           name={name}
                           placeholder={`Enter option ${i + 1}`}
-                          value={values[name]}
-                          onChange={handleChange}
-                          onBlur={handleBlur}
-                          className="h-11 w-full rounded-lg border border-slate-200 bg-slate-50 px-3 text-sm text-slate-700 outline-none transition placeholder:text-slate-400 focus:border-indigo-500 focus:bg-white focus:ring-2 focus:ring-indigo-100"
+                          className="h-11 rounded-lg px-3"
                         />
                       </div>
 

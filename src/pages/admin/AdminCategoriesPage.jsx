@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Eye, EyeOff, FolderKanban, Loader2, Pencil, Plus, Trash2, X } from "lucide-react";
 import { createCourseCategory, deleteCourseCategory, fetchCourseCategories, updateCourseCategory } from "../../services/lmsService";
+import { SelectField } from "../../components/ui";
 const DEFAULT_FORM = {
 	name: "",
 	slug: "",
@@ -275,17 +276,17 @@ export function AdminCategoriesPage() {
 						})} placeholder="Short note about courses inside this category…" className="w-full rounded-lg border border-[var(--bd)] bg-[var(--bg)] px-3 py-2 text-sm text-[var(--tx)]" />
 					</div>
 					<div className="grid grid-cols-2 gap-3">
-						<div>
-							<label className="block text-xs font-semibold text-[var(--tx)] mb-1">Track</label>
-							<select value={form.track} onChange={(e) => setForm({
-								...form,
-								track: e.target.value
-							})} className="w-full rounded-lg border border-[var(--bd)] bg-[var(--bg)] px-3 py-2 text-sm text-[var(--tx)]">
-								<option value="SSC">SSC</option>
-								<option value="HSC">HSC</option>
-								<option value="Admission">Admission</option>
-							</select>
-						</div>
+						<SelectField
+							label="Track"
+							labelClassName="text-xs font-semibold text-[var(--tx)]"
+							value={form.track}
+							onChange={(val) => setForm({ ...form, track: val })}
+							options={[
+								{ value: "SSC", label: "SSC" },
+								{ value: "HSC", label: "HSC" },
+								{ value: "Admission", label: "Admission" },
+							]}
+						/>
 						<div>
 							<label className="block text-xs font-semibold text-[var(--tx)] mb-1">
 								Sort Order

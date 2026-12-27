@@ -38,18 +38,40 @@ export const courseSchema = Yup.object({
     .typeError("Price must be a number")
     .min(0, "Price cannot be negative")
     .required("Price is required"),
-  teacher: Yup.string().trim().required("Instructor name is required"),
-  about: Yup.string().trim().required("Course description is required"),
+  old: Yup.number()
+    .transform((v, orig) => (orig === "" || orig === null ? undefined : v))
+    .typeError("Regular price must be a number")
+    .min(0, "Regular price cannot be negative")
+    .optional()
+    .nullable(),
+  teacher: Yup.string().trim().optional().nullable(),
+  category_id: Yup.mixed().optional().nullable(),
+  delivery_mode: Yup.string()
+    .oneOf(["recorded", "live", "mixed"])
+    .optional(),
+  live_classes_per_week: Yup.number()
+    .transform((v, orig) => (orig === "" || orig === null ? undefined : v))
+    .typeError("Must be a number")
+    .min(1, "Minimum 1 class/week")
+    .max(7, "Maximum 7 classes/week")
+    .optional()
+    .nullable(),
+  about: Yup.string().trim().optional().nullable(),
   minutes: Yup.number()
+    .transform((v, orig) => (orig === "" || orig === null ? undefined : v))
     .typeError("Minutes must be a number")
     .min(1, "At least 1 minute")
-    .required("Exam minutes is required"),
+    .optional()
+    .nullable(),
   pass: Yup.number()
+    .transform((v, orig) => (orig === "" || orig === null ? undefined : v))
     .typeError("Pass mark must be a number")
     .min(1, "Minimum 1%")
     .max(100, "Maximum 100%")
-    .required("Pass mark is required"),
-  level: Yup.string().oneOf(["ssc", "hsc", "adm"]).required(),
+    .optional()
+    .nullable(),
+  level: Yup.string().oneOf(["ssc", "hsc", "adm"]).required("Level is required"),
+  image: Yup.string().optional().nullable(),
 });
 
 export const questionSchema = Yup.object({

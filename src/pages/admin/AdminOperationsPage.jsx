@@ -1,8 +1,11 @@
 import { useEffect, useState } from "react";
-import { CheckCircle2, Loader2, MessageSquare, Plus, Send, Trash2, Video, X } from "lucide-react";
+import { CheckCircle2, Loader2, Mail, MessageSquare, Plus, Send, Trash2, Video, X } from "lucide-react";
 import { CATALOG_COURSES } from "../../data/catalog";
+import { api } from "../../api/client";
 import { useAuth } from "../../context/AuthContext";
 import { answerDoubtTicket, createLiveClass, deleteDoubtTicket, deleteLiveClass, fetchAllDoubts, fetchLiveClasses, updateLiveClassStatus } from "../../services/lmsService";
+import { SelectField } from "../../components/ui";
+import { confirmAction } from "../../utils/alert";
 export function AdminOperationsPage() {
 	const { user, profile } = useAuth();
 	const [activeTab, setActiveTab] = useState("doubts");
@@ -13,6 +16,8 @@ export function AdminOperationsPage() {
 	const [doubts, setDoubts] = useState([]);
 	const [doubtFilter, setDoubtFilter] = useState("all");
 	const [replyDrafts, setReplyDrafts] = useState({});
+	// Contact messages state
+	const [contactMessages, setContactMessages] = useState([]);
 	// Live classes state
 	const [liveClasses, setLiveClasses] = useState([]);
 	const [scheduleOpen, setScheduleOpen] = useState(false);
@@ -27,10 +32,15 @@ export function AdminOperationsPage() {
 	});
 	useEffect(() => {
 		let active = true;
-		Promise.all([fetchAllDoubts().catch(() => []), fetchLiveClasses().catch(() => [])]).then(([doubtList, liveList]) => {
+		Promise.all([
+			fetchAllDoubts().catch(() => []),
+			fetchLiveClasses().catch(() => []),
+			api.get("/api/admin/messages").then((r) => r.data?.data ?? r.data ?? []).catch(() => [])
+		]).then(([doubtList, liveList, msgList]) => {
 			if (!active) return;
 			setDoubts(doubtList);
 			setLiveClasses(liveList);
+			setContactMessages(Array.isArray(msgList) ? msgList : []);
 		}).finally(() => {
 			if (active) setLoading(false);
 		});
@@ -46,13 +56,8 @@ export function AdminOperationsPage() {
 		setBusyId(doubt.id);
 		setFeedback(null);
 		try {
-			await answerDoubtTicket(doubt.id, text, user.uid, profile.displayName);
-			setDoubts((prev) => prev.map((d) => d.id === doubt.id ? {
-				...d,
-				answer: text,
-				answeredByName: profile.displayName,
-				status: "answered"
-			} : d));
+			const updated = await answerDoubtTicket(doubt.id, text);
+			setDoubts((prev) => prev.map((d) => d.id === doubt.id ? updated : d));
 			setReplyDrafts((prev) => ({
 				...prev,
 				[doubt.id]: ""
@@ -61,29 +66,56 @@ export function AdminOperationsPage() {
 				type: "ok",
 				text: "Reply posted and doubt marked answered."
 			});
-		} catch {
+		} catch (err) {
 			setFeedback({
 				type: "err",
-				text: "Could not post reply."
+				text: err?.response?.data?.message || "Could not post reply."
 			});
 		} finally {
 			setBusyId(null);
 		}
 	};
 	const handleDeleteDoubt = async (doubtId) => {
+		const res = await confirmAction({
+			title: "Delete support ticket?",
+			text: "This will permanently delete the student support ticket.",
+			confirmButtonText: "Delete"
+		});
+		if (!res.isConfirmed) return;
 		setBusyId(doubtId);
 		setFeedback(null);
 		try {
-			await deleteDoubtTicket(doubtId);
+			await deleteDoubtTicket(doubtId, true);
 			setDoubts((prev) => prev.filter((d) => d.id !== doubtId));
 			setFeedback({
 				type: "ok",
-				text: "Doubt removed."
+				text: "Support ticket removed."
 			});
-		} catch {
+		} catch (err) {
 			setFeedback({
 				type: "err",
-				text: "Could not delete doubt."
+				text: err?.response?.data?.message || "Could not delete support ticket."
+			});
+		} finally {
+			setBusyId(null);
+		}
+	};
+	const handleDeleteContactMessage = async (msgId) => {
+		const res = await confirmAction({
+			title: "Delete message?",
+			text: "This contact message will be permanently removed.",
+			confirmButtonText: "Delete"
+		});
+		if (!res.isConfirmed) return;
+		setBusyId(`msg-${msgId}`);
+		try {
+			await api.delete(`/api/admin/messages/${msgId}`);
+			setContactMessages((prev) => prev.filter((m) => m.id !== msgId));
+			setFeedback({ type: "ok", text: "Contact message deleted." });
+		} catch (err) {
+			setFeedback({
+				type: "err",
+				text: err?.response?.data?.message || "Could not delete message."
 			});
 		} finally {
 			setBusyId(null);
@@ -198,6 +230,10 @@ export function AdminOperationsPage() {
 					<MessageSquare className="h-3.5 w-3.5" />
 					Doubts ({doubts.filter((d) => d.status === "open").length} open)
 				</button>
+				<button type="button" onClick={() => setActiveTab("messages")} className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors ${activeTab === "messages" ? "bg-[var(--ok)] text-white" : "border border-[var(--bd)] bg-[var(--cd)] text-[var(--mu)] hover:text-[var(--tx)]"}`}>
+					<Mail className="h-3.5 w-3.5" />
+					Messages ({contactMessages.length})
+				</button>
 				<button type="button" onClick={() => setActiveTab("live")} className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors ${activeTab === "live" ? "bg-[var(--ac)] text-white" : "border border-[var(--bd)] bg-[var(--cd)] text-[var(--mu)] hover:text-[var(--tx)]"}`}>
 					<Video className="h-3.5 w-3.5" />
 					Live Classes ({liveClasses.length})
@@ -212,6 +248,21 @@ export function AdminOperationsPage() {
 		{loading ? <div className="flex items-center gap-2 py-12 text-sm text-[var(--mu)]">
 			<Loader2 className="h-4 w-4 animate-spin text-[var(--ok)]" />
 			Loading operations data…
+		</div> : activeTab === "messages" ? <div className="space-y-3">
+			{contactMessages.length === 0 ? <div className="rounded-xl border border-[var(--bd)] bg-[var(--cd)] p-10 text-center text-sm text-[var(--mu)]">
+				No contact messages found.
+			</div> : contactMessages.map((msg) => <article key={msg.id} className="rounded-2xl border border-[var(--bd)] bg-[var(--cd)] p-5 space-y-2">
+				<div className="flex flex-wrap items-center justify-between gap-2">
+					<div>
+						<p className="text-sm font-bold text-[var(--tx)]">{msg.name || "Visitor"}</p>
+						<p className="text-xs text-[var(--mu)]">{msg.phone || "No phone"} · {msg.at ? new Date(msg.at).toLocaleString() : ""}</p>
+					</div>
+					<button type="button" disabled={busyId === `msg-${msg.id}`} onClick={() => handleDeleteContactMessage(msg.id)} aria-label="Delete message" className="rounded-lg p-1.5 text-[var(--mu)] hover:bg-[var(--pr)]/10 hover:text-[var(--pr)]">
+						<Trash2 className="h-3.5 w-3.5" />
+					</button>
+				</div>
+				<p className="rounded-lg bg-[var(--bg)]/60 p-3 text-xs leading-relaxed text-[var(--tx)]">{msg.msg}</p>
+			</article>)}
 		</div> : activeTab === "doubts" ? <div className="space-y-4">
 			<div className="flex flex-wrap items-center gap-2">
 				{[
@@ -302,11 +353,19 @@ export function AdminOperationsPage() {
 								{cls.scheduledDate} · {cls.startTime} ({cls.durationMinutes} min)
 							</td>
 							<td className="px-4 py-3.5">
-								<select value={cls.status} disabled={busyId === cls.id} aria-label={`Status for ${cls.title}`} onChange={(e) => handleLiveStatus(cls, e.target.value)} className="rounded-lg border border-[var(--bd)] bg-[var(--bg)] px-2 py-1 text-xs font-semibold text-[var(--tx)] capitalize">
-									<option value="upcoming">Upcoming</option>
-									<option value="live">Live</option>
-									<option value="ended">Ended</option>
-								</select>
+								<SelectField
+									value={cls.status}
+									disabled={busyId === cls.id}
+									aria-label={`Status for ${cls.title}`}
+									onChange={(val) => handleLiveStatus(cls, val)}
+									className="min-w-[120px]"
+									buttonClassName="py-1 text-xs font-semibold capitalize"
+									options={[
+										{ value: "upcoming", label: "Upcoming" },
+										{ value: "live", label: "Live" },
+										{ value: "ended", label: "Ended" },
+									]}
+								/>
 							</td>
 							<td className="px-5 py-3.5 text-right">
 								<button type="button" disabled={busyId === cls.id} onClick={() => handleDeleteLive(cls.id)} aria-label="Delete live class" className="rounded-lg p-1.5 text-[var(--mu)] hover:bg-[var(--pr)]/10 hover:text-[var(--pr)]">
@@ -330,17 +389,18 @@ export function AdminOperationsPage() {
 					</button>
 				</div>
 				<div className="p-5 space-y-3.5">
-					<div>
-						<label className="block text-xs font-semibold text-[var(--tx)] mb-1">Course</label>
-						<select value={newClass.courseId} onChange={(e) => setNewClass({
-							...newClass,
-							courseId: e.target.value
-						})} className="w-full rounded-lg border border-[var(--bd)] bg-[var(--bg)] px-3 py-2 text-sm text-[var(--tx)]">
-							{CATALOG_COURSES.map((c) => <option key={c.id} value={c.id}>
-								{c.title} ({c.track})
-							</option>)}
-						</select>
-					</div>
+					<SelectField
+						label="Course"
+						labelClassName="text-xs font-semibold text-[var(--tx)]"
+						searchable
+						searchPlaceholder="Search course..."
+						value={newClass.courseId}
+						onChange={(val) => setNewClass({ ...newClass, courseId: val })}
+						options={CATALOG_COURSES.map((c) => ({
+							value: c.id,
+							label: `${c.title} (${c.track})`,
+						}))}
+					/>
 					<div>
 						<label className="block text-xs font-semibold text-[var(--tx)] mb-1">
 							Topic Title
@@ -376,17 +436,17 @@ export function AdminOperationsPage() {
 								durationMinutes: e.target.value
 							})} className="w-full rounded-lg border border-[var(--bd)] bg-[var(--bg)] px-3 py-2 text-sm text-[var(--tx)] tabular-nums" />
 						</div>
-						<div>
-							<label className="block text-xs font-semibold text-[var(--tx)] mb-1">Status</label>
-							<select value={newClass.status} onChange={(e) => setNewClass({
-								...newClass,
-								status: e.target.value
-							})} className="w-full rounded-lg border border-[var(--bd)] bg-[var(--bg)] px-3 py-2 text-sm text-[var(--tx)]">
-								<option value="upcoming">Upcoming</option>
-								<option value="live">Live</option>
-								<option value="ended">Ended</option>
-							</select>
-						</div>
+						<SelectField
+							label="Status"
+							labelClassName="text-xs font-semibold text-[var(--tx)]"
+							value={newClass.status}
+							onChange={(val) => setNewClass({ ...newClass, status: val })}
+							options={[
+								{ value: "upcoming", label: "Upcoming" },
+								{ value: "live", label: "Live" },
+								{ value: "ended", label: "Ended" },
+							]}
+						/>
 					</div>
 					<div>
 						<label className="block text-xs font-semibold text-[var(--tx)] mb-1">

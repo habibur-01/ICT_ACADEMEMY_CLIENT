@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { CalendarCheck, Loader2, Search, Users } from "lucide-react";
 import { CATALOG_COURSES } from "../../data/catalog";
 import { fetchAllAttendance, fetchAllEnrollments, fetchAllTestAttempts } from "../../services/lmsService";
+import { FormInput, SelectField } from "../../components/ui";
 export function TeacherStudentsPage() {
   const [enrollments, setEnrollments] = useState([]);
   const [attendance, setAttendance] = useState([]);
@@ -96,17 +97,29 @@ export function TeacherStudentsPage() {
     </div>
 
     <div className="flex flex-wrap items-center gap-3 rounded-xl border border-[var(--bd)] bg-[var(--cd)] p-3.5">
-      <div className="relative flex-1 min-w-[200px]">
-        <Search className="h-3.5 w-3.5 text-[var(--mu)] absolute left-3 top-1/2 -translate-y-1/2" />
-        <input type="search" value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} placeholder="Search student name, ID, or course…" className="w-full rounded-lg border border-[var(--bd)] bg-[var(--bg)] pl-9 pr-3 py-2 text-xs text-[var(--tx)] placeholder:text-[var(--mu)]" />
-      </div>
+      <FormInput
+        type="search"
+        icon={Search}
+        value={searchTerm}
+        onChange={(e) => setSearchTerm(e.target.value)}
+        placeholder="Search student name, ID, or course…"
+        containerClassName="flex-1 min-w-[200px]"
+        className="h-9 rounded-lg text-xs"
+      />
 
-      <select value={courseFilter} onChange={(e) => setCourseFilter(e.target.value)} aria-label="Filter students by course" className="rounded-lg border border-[var(--bd)] bg-[var(--bg)] px-3 py-2 text-xs font-semibold text-[var(--tx)]">
-        <option value="all">All Courses</option>
-        {CATALOG_COURSES.map((c) => <option key={c.id} value={c.id}>
-          {c.title}
-        </option>)}
-      </select>
+      <SelectField
+        value={courseFilter}
+        onChange={setCourseFilter}
+        searchable
+        searchPlaceholder="Search course..."
+        aria-label="Filter students by course"
+        className="min-w-[200px]"
+        buttonClassName="py-2 text-xs font-semibold"
+        options={[
+          { value: "all", label: "All Courses" },
+          ...CATALOG_COURSES.map((c) => ({ value: c.id, label: c.title })),
+        ]}
+      />
     </div>
 
     {loading ? <div className="flex items-center gap-2 py-12 text-sm text-[var(--mu)]">

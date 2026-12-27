@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from "react";
 import { Download, History, Loader2, Search, Trash2 } from "lucide-react";
 import { downloadCsv } from "../../lib/csv";
 import { deleteActivityLog, fetchActivityLogs } from "../../services/adminExtendedService";
+import { FormInput, SelectField } from "../../components/ui";
+import { confirmAction } from "../../utils/alert";
 export function AdminActivityLogsPage() {
 	const [logs, setLogs] = useState([]);
 	const [loading, setLoading] = useState(true);
@@ -37,6 +39,12 @@ export function AdminActivityLogsPage() {
 		entityFilter
 	]);
 	const handleDelete = async (logId) => {
+		const res = await confirmAction({
+			title: "Delete activity log?",
+			text: "Remove this audit log entry permanently?",
+			confirmButtonText: "Delete"
+		});
+		if (!res.isConfirmed) return;
 		setBusyId(logId);
 		setFeedback(null);
 		try {
@@ -63,7 +71,7 @@ export function AdminActivityLogsPage() {
 			"Entity Type",
 			"Target Label"
 		], filteredLogs.map((l) => [
-			l.createdAt ? l.createdAt.toDate().toISOString() : "",
+			l.createdAt ? new Date(l.createdAt).toISOString() : "",
 			l.actorName,
 			l.action,
 			l.entityType,
@@ -92,17 +100,29 @@ export function AdminActivityLogsPage() {
         </div>}
 
       <div className="flex flex-wrap items-center gap-3 rounded-xl border border-[var(--bd)] bg-[var(--cd)] p-3.5">
-        <div className="relative flex-1 min-w-[220px]">
-          <Search className="h-3.5 w-3.5 text-[var(--mu)] absolute left-3 top-1/2 -translate-y-1/2" />
-          <input type="search" value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} placeholder="Search actor, action, or target…" className="w-full rounded-lg border border-[var(--bd)] bg-[var(--bg)] pl-9 pr-3 py-2 text-xs text-[var(--tx)] placeholder:text-[var(--mu)]" />
-        </div>
+        <FormInput
+          type="search"
+          icon={Search}
+          value={searchTerm}
+          onChange={(e) => setSearchTerm(e.target.value)}
+          placeholder="Search actor, action, or target…"
+          containerClassName="flex-1 min-w-[220px]"
+          className="h-9 rounded-lg text-xs"
+        />
 
-        <select value={entityFilter} onChange={(e) => setEntityFilter(e.target.value)} aria-label="Filter logs by entity type" className="rounded-lg border border-[var(--bd)] bg-[var(--bg)] px-3 py-2 text-xs font-semibold text-[var(--tx)] capitalize">
-          <option value="all">All Entities</option>
-          {entityTypes.map((type) => <option key={type} value={type}>
-              {type}
-            </option>)}
-        </select>
+        <SelectField
+          value={entityFilter}
+          onChange={setEntityFilter}
+          searchable
+          searchPlaceholder="Search entity..."
+          aria-label="Filter logs by entity type"
+          className="min-w-[160px]"
+          buttonClassName="py-2 text-xs font-semibold capitalize"
+          options={[
+            { value: "all", label: "All Entities" },
+            ...entityTypes.map((type) => ({ value: type, label: type })),
+          ]}
+        />
 
         <span className="text-xs font-semibold text-[var(--mu)] tabular-nums">
           {filteredLogs.length} events
@@ -133,7 +153,7 @@ export function AdminActivityLogsPage() {
             <tbody className="divide-y divide-[var(--bd)]">
               {filteredLogs.map((log) => <tr key={log.id} className="hover:bg-[var(--bg)]/50">
                   <td className="px-5 py-3 text-[11px] text-[var(--mu)] tabular-nums whitespace-nowrap">
-                    {log.createdAt ? log.createdAt.toDate().toLocaleString() : "Just now"}
+                    {log.createdAt ? new Date(log.createdAt).toLocaleString() : "Just now"}
                   </td>
                   <td className="px-4 py-3 text-xs font-semibold text-[var(--tx)]">
                     {log.actorName}

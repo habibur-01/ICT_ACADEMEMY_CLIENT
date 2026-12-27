@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { FileText, Loader2, Pencil, Plus, Trash2, X } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { deleteCmsSection, fetchCmsSections, logAdminActivity, saveCmsSection } from "../../services/adminExtendedService";
+import { confirmAction } from "../../utils/alert";
 const PRESET_SECTIONS = [
 	{
 		id: "hero_banner",
@@ -128,6 +129,12 @@ export function AdminCmsPage() {
 		}
 	};
 	const handleDelete = async (sec) => {
+		const res = await confirmAction({
+			title: `Delete "${sec.sectionKey}"?`,
+			text: "This CMS section will be permanently removed.",
+			confirmButtonText: "Delete"
+		});
+		if (!res.isConfirmed) return;
 		setBusyId(sec.id);
 		setFeedback(null);
 		try {
@@ -181,7 +188,7 @@ export function AdminCmsPage() {
 			<div>
 				<p className="text-xs font-bold text-[var(--tx)]">Quick-add standard sections</p>
 				<p className="text-[11px] text-[var(--mu)] mt-0.5">
-					Start from default ICTAcademyyy landing copy and customize it in Firestore.
+					Start from default ICTAcademy landing copy and customize it in your database.
 				</p>
 			</div>
 			<div className="flex flex-wrap gap-2">

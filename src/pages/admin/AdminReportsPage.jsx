@@ -1,15 +1,16 @@
 import { useEffect, useMemo, useState } from "react";
 import { BarChart3, CalendarCheck, Download, Loader2, TrendingUp } from "lucide-react";
+import { api } from "../../api/client";
 import { CATALOG_COURSES } from "../../data/catalog";
-import { fetchAllAttendance, fetchAllTestAttempts, fetchAllUsers } from "../../services/lmsService";
+import { fetchAllAttendance } from "../../services/lmsService";
 import { downloadCsv } from "../../lib/csv";
 import { AdminRevenuePage } from "./AdminRevenuePage";
+import { SelectField } from "../../components/ui";
 export function AdminReportsPage() {
-  const [activeTab, setActiveTab] = useState("attendance");
+  const [activeTab, setActiveTab] = useState("revenue");
   const [loading, setLoading] = useState(true);
   const [attendance, setAttendance] = useState([]);
   const [attempts, setAttempts] = useState([]);
-  const [users, setUsers] = useState([]);
   const [courseFilter, setCourseFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState("all");
   const [trackFilter, setTrackFilter] = useState("all");
@@ -17,21 +18,23 @@ export function AdminReportsPage() {
     let active = true;
     Promise.all([
       fetchAllAttendance().catch(() => []),
-      fetchAllTestAttempts().catch(() => []),
-      fetchAllUsers().catch(() => [])
-    ]).then(([attList, testList, userList]) => {
-      if (!active) return;
-      setAttendance(attList);
-      setAttempts(testList);
-      setUsers(userList);
-    }).finally(() => {
-      if (active) setLoading(false);
-    });
+      api
+        .get("/api/admin/reports/overview")
+        .then((res) => res.data?.data?.attempts ?? [])
+        .catch(() => []),
+    ])
+      .then(([attList, testList]) => {
+        if (!active) return;
+        setAttendance(attList);
+        setAttempts(Array.isArray(testList) ? testList : []);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
     return () => {
       active = false;
     };
   }, []);
-  const userMap = useMemo(() => new Map(users.map((u) => [u.uid, u])), [users]);
   const filteredAttendance = useMemo(() => attendance.filter((a) => {
     if (courseFilter !== "all" && a.courseId !== courseFilter) return false;
     if (statusFilter !== "all" && a.status !== statusFilter) return false;
@@ -80,7 +83,7 @@ export function AdminReportsPage() {
       "Wrong",
       "Time (s)"
     ], filteredAttempts.map((t) => [
-      userMap.get(t.studentId)?.displayName ?? t.studentId,
+      t.studentName ?? t.studentId ?? "Student",
       t.testTitle,
       t.track,
       t.score,
@@ -123,19 +126,33 @@ export function AdminReportsPage() {
     </div> : activeTab === "attendance" ? <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--bd)] bg-[var(--cd)] p-3.5">
         <div className="flex flex-wrap items-center gap-3">
-          <select value={courseFilter} onChange={(e) => setCourseFilter(e.target.value)} aria-label="Filter by course" className="rounded-lg border border-[var(--bd)] bg-[var(--bg)] px-3 py-2 text-xs font-semibold text-[var(--tx)]">
-            <option value="all">All Courses</option>
-            {CATALOG_COURSES.map((c) => <option key={c.id} value={c.id}>
-              {c.title}
-            </option>)}
-          </select>
+          <SelectField
+            value={courseFilter}
+            onChange={setCourseFilter}
+            searchable
+            searchPlaceholder="Search course..."
+            aria-label="Filter by course"
+            className="min-w-[200px]"
+            buttonClassName="py-2 text-xs font-semibold"
+            options={[
+              { value: "all", label: "All Courses" },
+              ...CATALOG_COURSES.map((c) => ({ value: c.id, label: c.title })),
+            ]}
+          />
 
-          <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} aria-label="Filter by status" className="rounded-lg border border-[var(--bd)] bg-[var(--bg)] px-3 py-2 text-xs font-semibold text-[var(--tx)]">
-            <option value="all">All Statuses</option>
-            <option value="present">Present</option>
-            <option value="late">Late</option>
-            <option value="absent">Absent</option>
-          </select>
+          <SelectField
+            value={statusFilter}
+            onChange={setStatusFilter}
+            aria-label="Filter by status"
+            className="min-w-[140px]"
+            buttonClassName="py-2 text-xs font-semibold"
+            options={[
+              { value: "all", label: "All Statuses" },
+              { value: "present", label: "Present" },
+              { value: "late", label: "Late" },
+              { value: "absent", label: "Absent" },
+            ]}
+          />
 
           <span className="text-xs font-semibold text-[var(--ok)] tabular-nums">
             Present/Late Rate: {presentRate}%
@@ -187,12 +204,19 @@ export function AdminReportsPage() {
     </div> : <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--bd)] bg-[var(--cd)] p-3.5">
         <div className="flex flex-wrap items-center gap-3">
-          <select value={trackFilter} onChange={(e) => setTrackFilter(e.target.value)} aria-label="Filter by track" className="rounded-lg border border-[var(--bd)] bg-[var(--bg)] px-3 py-2 text-xs font-semibold text-[var(--tx)]">
-            <option value="all">All Tracks</option>
-            <option value="SSC">SSC</option>
-            <option value="HSC">HSC</option>
-            <option value="Admission">Admission</option>
-          </select>
+          <SelectField
+            value={trackFilter}
+            onChange={setTrackFilter}
+            aria-label="Filter by track"
+            className="min-w-[140px]"
+            buttonClassName="py-2 text-xs font-semibold"
+            options={[
+              { value: "all", label: "All Tracks" },
+              { value: "SSC", label: "SSC" },
+              { value: "HSC", label: "HSC" },
+              { value: "Admission", label: "Admission" },
+            ]}
+          />
 
           <span className="text-xs font-semibold text-[var(--ac)] tabular-nums">
             Average Score: {avgScorePercent}%
@@ -221,11 +245,10 @@ export function AdminReportsPage() {
           </thead>
           <tbody className="divide-y divide-[var(--bd)]">
             {filteredAttempts.map((t) => {
-              const student = userMap.get(t.studentId);
               const pct = Math.round(t.score / Math.max(1, t.totalMarks) * 100);
               return <tr key={t.id} className="hover:bg-[var(--bg)]/50">
                 <td className="px-5 py-3.5 font-semibold text-[var(--tx)]">
-                  {student?.displayName ?? t.studentId}
+                  {t.studentName ?? t.studentId ?? "Student"}
                 </td>
                 <td className="px-4 py-3.5 text-xs text-[var(--tx)]">{t.testTitle}</td>
                 <td className="px-4 py-3.5 text-xs text-[var(--mu)]">{t.track}</td>
@@ -234,11 +257,11 @@ export function AdminReportsPage() {
                   <span className="text-[11px] font-medium text-[var(--ok)]">({pct}%)</span>
                 </td>
                 <td className="px-4 py-3.5 text-right text-xs tabular-nums">
-                  <span className="text-[var(--ok)] font-semibold">{t.correctCount}</span> /{" "}
-                  <span className="text-[var(--pr)] font-semibold">{t.wrongCount}</span>
+                  <span className="text-[var(--ok)] font-semibold">{t.correctCount ?? t.score}</span> /{" "}
+                  <span className="text-[var(--pr)] font-semibold">{t.wrongCount ?? Math.max(0, t.totalMarks - t.score)}</span>
                 </td>
                 <td className="px-5 py-3.5 text-right text-xs text-[var(--mu)] tabular-nums">
-                  {Math.floor(t.timeTakenSeconds / 60)}m {t.timeTakenSeconds % 60}s
+                  {t.timeTakenSeconds ? `${Math.floor(t.timeTakenSeconds / 60)}m ${t.timeTakenSeconds % 60}s` : (t.createdAt ? new Date(t.createdAt).toLocaleDateString() : "—")}
                 </td>
               </tr>;
             })}

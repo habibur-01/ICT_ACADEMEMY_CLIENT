@@ -26,11 +26,17 @@ const safeApi = async (path, fallback) => {
 
 export const fetchManagedCourses = async () => {
   try {
-    const { data } = await api.get("/api/courses");
+    const { data } = await api.get("/api/admin/courses");
     const courses = data?.data ?? data;
     return Array.isArray(courses) ? courses : [];
   } catch {
-    return lsGet("managed_courses", CATALOG_COURSES);
+    try {
+      const { data } = await api.get("/api/courses");
+      const courses = data?.data ?? data;
+      return Array.isArray(courses) ? courses : [];
+    } catch {
+      return lsGet("managed_courses", CATALOG_COURSES);
+    }
   }
 };
 
@@ -49,30 +55,44 @@ export const updateManagedCourse = async (id, patch) => {
   return list.find((c) => c.id === id);
 };
 
-export const fetchCourseCategories = async () =>
-  lsGet("course_categories", [
-    { id: "ssc", name: "SSC ICT", slug: "ssc", track: "ssc", description: "Class 9-10 ICT" },
-    { id: "hsc", name: "HSC ICT", slug: "hsc", track: "hsc", description: "Class 11-12 ICT" },
-    { id: "adm", name: "Admission ICT", slug: "adm", track: "adm", description: "University Admission" },
-  ]);
+const toCategory = (cat, index = 0) => ({
+  id: cat.id,
+  name: cat.name,
+  slug: (cat.name || "")
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, ""),
+  description: cat.description || "",
+  track: "HSC",
+  sortOrder: index + 1,
+  isActive: true,
+});
+
+export const fetchCourseCategories = async () => {
+  const { data } = await api.get("/api/admin/categories");
+  const list = data?.data ?? data;
+  return Array.isArray(list) ? list.map(toCategory) : [];
+};
 
 export const createCourseCategory = async (payload) => {
-  const list = await fetchCourseCategories();
-  const item = { id: "cat-" + Date.now(), ...payload };
-  lsSet("course_categories", [...list, item]);
-  return item;
+  const { data } = await api.post("/api/admin/categories", {
+    name: payload.name,
+    description: payload.description || null,
+  });
+  return toCategory(data?.data ?? data);
 };
 
 export const updateCourseCategory = async (id, patch) => {
-  const list = (await fetchCourseCategories()).map((x) =>
-    x.id === id ? { ...x, ...patch } : x,
-  );
-  lsSet("course_categories", list);
+  const { data } = await api.patch(`/api/admin/categories/${id}`, {
+    name: patch.name,
+    description: patch.description ?? null,
+  });
+  return toCategory(data?.data ?? data);
 };
 
 export const deleteCourseCategory = async (id) => {
-  const list = (await fetchCourseCategories()).filter((x) => x.id !== id);
-  lsSet("course_categories", list);
+  await api.delete(`/api/admin/categories/${id}`);
 };
 
 const toModule = (module, course) => ({
@@ -148,21 +168,25 @@ export const fetchCourseLessons = async () => {
 export const createCourseLesson = async (payload) => {
   const { data } = await api.post(`/api/admin/modules/${payload.moduleId}/lessons`, {
     title: payload.title,
-    video_url: payload.contentUrl || null,
+    video_url: payload.type === "note" ? null : payload.contentUrl || null,
     content: payload.summary || null,
-    duration: payload.durationMinutes,
-    position: payload.order,
+    duration: Number(payload.durationMinutes) || 0,
+    position: Number(payload.order) || 0,
   });
-  return toLesson(data?.data ?? data, { id: payload.moduleId, title: payload.moduleTitle }, { id: payload.courseId, title: payload.courseTitle || "" });
+  return toLesson(
+    data?.data ?? data,
+    { id: payload.moduleId, title: payload.moduleTitle },
+    { id: payload.courseId, title: payload.courseTitle || "" }
+  );
 };
 
 export const updateCourseLesson = async (id, patch) => {
   const { data } = await api.patch(`/api/admin/lessons/${id}`, {
     title: patch.title,
-    video_url: patch.contentUrl || null,
+    video_url: patch.type === "note" ? null : patch.contentUrl || null,
     content: patch.summary || null,
-    duration: patch.durationMinutes,
-    position: patch.order,
+    duration: Number(patch.durationMinutes) || 0,
+    position: Number(patch.order) || 0,
   });
   return data?.data ?? data;
 };
@@ -217,12 +241,14 @@ export const getPaymentMethods = async () => {
 
 export const getStudentCourseModules = async (courseId) => {
   const { data } = await api.get(`/api/courses/${courseId}/modules`);
-  return data.data || [];
+  const list = data?.data ?? data;
+  return Array.isArray(list) ? list : [];
 };
 
 export const getStudentLiveClasses = async (courseId) => {
   const { data } = await api.get(`/api/courses/${courseId}/live-classes`);
-  return data.data || [];
+  const list = data?.data ?? data;
+  return Array.isArray(list) ? list : [];
 };
 
 export const getAdminPaymentMethods = async () => {
@@ -357,33 +383,56 @@ export const deleteLiveClass = async (id) => {
   lsSet("live_classes", list);
 };
 
-export const fetchMyDoubts = async () => lsGet("doubts", []);
-export const fetchAllDoubts = async () => lsGet("doubts", []);
+const toDoubtTicket = (t) => ({
+  id: t.id,
+  studentId: t.user_id,
+  studentName: t.student?.name || `Student #${t.user_id}`,
+  studentEmail: t.student?.email || "",
+  courseId: t.course_id ? String(t.course_id) : "",
+  courseTitle: t.course?.title || "General Support",
+  chapter: t.chapter || "General",
+  question: t.question,
+  answer: t.answer || "",
+  answeredByName: t.answeredBy?.name || "",
+  status: t.status || "open",
+  createdAt: t.created_at,
+  updatedAt: t.updated_at,
+});
+
+export const fetchMyDoubts = async () => {
+  const { data } = await api.get("/api/support");
+  const list = data?.data ?? data;
+  return Array.isArray(list) ? list.map(toDoubtTicket) : [];
+};
+
+export const fetchAllDoubts = async (params = {}) => {
+  const { data } = await api.get("/api/admin/support", { params });
+  const list = data?.data ?? data;
+  return Array.isArray(list) ? list.map(toDoubtTicket) : [];
+};
 
 export const createDoubtTicket = async (payload) => {
-  const list = lsGet("doubts", []);
-  const item = { id: "dbt-" + Date.now(), status: "open", ...payload };
-  lsSet("doubts", [item, ...list]);
-  return item;
+  const { data } = await api.post("/api/support", {
+    course_id: payload.courseId ? Number(payload.courseId) : null,
+    chapter: payload.chapter || "General",
+    question: payload.question,
+  });
+  return toDoubtTicket(data?.data ?? data);
 };
 
 export const answerDoubtTicket = async (id, answer) => {
-  const list = lsGet("doubts", []).map((d) =>
-    d.id === id ? { ...d, answer, status: "answered" } : d,
-  );
-  lsSet("doubts", list);
+  const { data } = await api.patch(`/api/admin/support/${id}/reply`, { answer });
+  return toDoubtTicket(data?.data ?? data);
 };
 
 export const resolveDoubtTicket = async (id) => {
-  const list = lsGet("doubts", []).map((d) =>
-    d.id === id ? { ...d, status: "resolved" } : d,
-  );
-  lsSet("doubts", list);
+  const { data } = await api.patch(`/api/support/${id}/resolve`);
+  return toDoubtTicket(data?.data ?? data);
 };
 
-export const deleteDoubtTicket = async (id) => {
-  const list = lsGet("doubts", []).filter((d) => d.id !== id);
-  lsSet("doubts", list);
+export const deleteDoubtTicket = async (id, isAdmin = false) => {
+  const path = isAdmin ? `/api/admin/support/${id}` : `/api/support/${id}`;
+  await api.delete(path);
 };
 
 export const fetchMyAttendance = async () => lsGet("attendance", []);

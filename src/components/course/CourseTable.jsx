@@ -1,20 +1,20 @@
-import { useRef, useState } from "react";
+import { Link } from "react-router-dom";
+import { Menu, MenuButton, MenuItem, MenuItems } from "@headlessui/react";
 import {
   MoreVertical,
-  ImagePlus,
+  Layers,
+  Pencil,
   Trash2,
 } from "lucide-react";
 
 function CourseRow({
   course,
   index,
-  onUpdateImage,
+  onEdit,
   onDelete,
   isUpdating,
   isDeleting,
 }) {
-  const [showOptions, setShowOptions] = useState(false);
-  const fileRef = useRef(null);
 
   const courseId = course.id || course._id;
   const status = (course.status || "active").toLowerCase();
@@ -24,13 +24,39 @@ function CourseRow({
     course.lessons?.length ?? course.lessonCount ?? null;
 
   const sections =
-    course.sections?.length ?? course.sectionCount ?? null;
+    course.sections?.length ??
+    course.sectionCount ??
+    course._count?.modules ??
+    null;
 
   const enrollments =
     course.enrollments?.length ??
     course.enrollmentCount ??
     course.enrolledStudents ??
     null;
+
+  const categoryLabel =
+    (typeof course.category === "string"
+      ? course.category
+      : course.category?.name) ||
+    course.level ||
+    "—";
+
+  const batchInstructors = (course.batches || []).flatMap((b) =>
+    (b.instructors || []).map((bi) => bi.instructor).filter(Boolean),
+  );
+  const uniqueNames = [...new Set(batchInstructors.map((i) => i.name).filter(Boolean))];
+  const uniqueEmails = [...new Set(batchInstructors.map((i) => i.email).filter(Boolean))];
+
+  const instructorName = uniqueNames.length
+    ? uniqueNames.join(", ")
+    : "Unassigned";
+
+  const instructorEmail = uniqueEmails.length
+    ? uniqueEmails.join(", ")
+    : "—";
+
+  const originalPrice = course.originalPrice ?? course.old;
 
   const handleImageChange = (e) => {
     const file = e.target.files?.[0];
@@ -72,28 +98,47 @@ function CourseRow({
 
       {/* Course title */}
       <td className="min-w-[320px] px-3 py-4">
-        <p className="font-bold text-gray-900">
-          {course.title}
-        </p>
+        <div className="flex flex-wrap items-center gap-2">
+          <p className="font-bold text-gray-900">
+            {course.title}
+          </p>
+          <span
+            className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${
+              course.delivery_mode === "live"
+                ? "bg-rose-100 text-rose-700"
+                : course.delivery_mode === "mixed"
+                  ? "bg-amber-100 text-amber-700"
+                  : "bg-indigo-100 text-indigo-700"
+            }`}
+          >
+            {course.delivery_mode || "recorded"}
+          </span>
+        </div>
 
         <p className="mt-1 text-sm text-gray-500">
-          Instructor: {course.teacher || "—"}
+          Instructor: {instructorName}
         </p>
 
         <p className="text-sm text-gray-500">
-          Email: {course.teacherEmail || course.email || "—"}
+          Email: {instructorEmail}
         </p>
       </td>
 
       {/* Category */}
       <td className="px-3 py-4 text-sm text-gray-600">
-        {course.category || course.level || "—"}
+        {categoryLabel}
       </td>
 
       {/* Lessons & Sections */}
       <td className="whitespace-nowrap px-3 py-4 text-sm text-gray-600">
         <p>Lesson: {lessons ?? "—"}</p>
         <p className="mt-1">Section: {sections ?? "—"}</p>
+        <Link
+          to={`/admin/courses/batches?courseId=${courseId}`}
+          className="mt-1 inline-block text-xs font-semibold text-indigo-600 hover:underline"
+        >
+          Batches: {course._count?.batches ?? 0}
+        </Link>
       </td>
 
       {/* Enrolled students */}
@@ -126,67 +171,64 @@ function CourseRow({
           <span>{price} $</span>
         )}
 
-        {course.originalPrice &&
-          Number(course.originalPrice) > price && (
+        {originalPrice &&
+          Number(originalPrice) > price && (
             <span className="ml-2 text-gray-400 line-through">
-              {course.originalPrice} $
+              {originalPrice} $
             </span>
           )}
       </td>
 
       {/* Options */}
-      <td className="relative px-3 py-4">
-        <button
-          type="button"
-          onClick={() => setShowOptions((prev) => !prev)}
-          className="rounded-lg p-2 text-gray-500 hover:bg-gray-100 hover:text-gray-900"
-          aria-label="Course options"
-        >
-          <MoreVertical size={19} />
-        </button>
+      <td className="px-3 py-4">
+        <Menu as="div" className="relative inline-block text-left">
+          <MenuButton
+            className="rounded-lg p-2 text-gray-500 hover:bg-gray-100 hover:text-gray-900"
+            aria-label="Course options"
+          >
+            <MoreVertical size={19} />
+          </MenuButton>
 
-        {showOptions && (
-          <>
-            <button
-              className="fixed inset-0 z-10 cursor-default"
-              onClick={() => setShowOptions(false)}
-              aria-label="Close options"
-            />
+          <MenuItems
+            anchor="bottom end"
+            transition
+            className="z-[9999] mt-1 w-48 rounded-xl border border-gray-200 bg-white p-1.5 shadow-xl outline-none transition duration-100 ease-out data-closed:scale-95 data-closed:opacity-0"
+          >
+            <MenuItem>
+              <Link
+                to={`/admin/courses/batches?courseId=${courseId}`}
+                className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm text-gray-700 data-focus:bg-gray-50"
+              >
+                <Layers size={16} />
+                Manage Batches
+              </Link>
+            </MenuItem>
 
-            <div className="absolute right-8 top-10 z-20 w-48 rounded-lg border bg-white p-1 shadow-xl">
+            <MenuItem>
               <button
                 type="button"
-                onClick={() => {
-                  setShowOptions(false);
-                  fileRef.current?.click();
-                }}
+                onClick={() => onEdit?.(course)}
                 disabled={isUpdating}
-                className="flex w-full items-center gap-3 rounded-md px-3 py-2.5 text-sm text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+                className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm text-gray-700 data-focus:bg-gray-50 disabled:opacity-50"
               >
-                <ImagePlus size={16} />
-                Update Image
+                <Pencil size={16} />
+                Edit Course
               </button>
+            </MenuItem>
 
+            <MenuItem>
               <button
                 type="button"
                 onClick={handleDelete}
                 disabled={isDeleting}
-                className="flex w-full items-center gap-3 rounded-md px-3 py-2.5 text-sm text-red-600 hover:bg-red-50 disabled:opacity-50"
+                className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm text-red-600 data-focus:bg-red-50 disabled:opacity-50"
               >
                 <Trash2 size={16} />
                 Delete Course
               </button>
-            </div>
-          </>
-        )}
-
-        <input
-          ref={fileRef}
-          type="file"
-          accept="image/*"
-          hidden
-          onChange={handleImageChange}
-        />
+            </MenuItem>
+          </MenuItems>
+        </Menu>
       </td>
     </tr>
   );
@@ -194,6 +236,7 @@ function CourseRow({
 
 export default function CourseTable({
   courses = [],
+  onEdit,
   onUpdateImage,
   onDelete,
   isUpdating = false,
@@ -222,6 +265,7 @@ export default function CourseTable({
                 key={course.id || course._id || index}
                 course={course}
                 index={index}
+                onEdit={onEdit}
                 onUpdateImage={onUpdateImage}
                 onDelete={onDelete}
                 isUpdating={isUpdating}

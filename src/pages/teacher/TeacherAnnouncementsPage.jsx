@@ -1,20 +1,26 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Loader2, Megaphone } from "lucide-react";
+import { api } from "../../api/client";
 import { useAuth } from "../../context/AuthContext";
-import { fetchAnnouncements } from "../../services/adminExtendedService";
 export function TeacherAnnouncementsPage() {
   const { profile } = useAuth();
   const [announcements, setAnnouncements] = useState([]);
   const [loading, setLoading] = useState(true);
   useEffect(() => {
     let active = true;
-    fetchAnnouncements().then((list) => {
-      if (!active) return;
-      setAnnouncements(list.filter((a) => a.isActive && (a.audience === "all" || a.audience === "teacher")));
-    }).catch(() => []).finally(() => {
-      if (active) setLoading(false);
-    });
+    api.get("/api/teacher/announcements")
+      .then((res) => {
+        if (!active) return;
+        const list = res.data?.data ?? res.data;
+        setAnnouncements(Array.isArray(list) ? list : []);
+      })
+      .catch(() => {
+        if (active) setAnnouncements([]);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
     return () => {
       active = false;
     };
@@ -56,7 +62,9 @@ export function TeacherAnnouncementsPage() {
             </span>
           </div>
           <span className="text-[11px] text-[var(--mu)] tabular-nums">
-            {item.createdAt ? item.createdAt.toDate().toLocaleDateString() : "Recent"}
+            {item.created_at || item.createdAt
+              ? new Date(item.created_at || item.createdAt).toLocaleDateString()
+              : "Recent"}
           </span>
         </div>
         <h2 className="text-base font-bold text-[var(--tx)]">{item.title}</h2>
