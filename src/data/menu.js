@@ -215,6 +215,7 @@ export const TEACHER_SECTIONS = [
       },
       { to: '/teacher/assignments', label: 'Assignments', icon: FileCheck2 },
       { to: '/teacher/live-classes', label: 'Live Classes', icon: CalendarDays },
+      { to: '/teacher/attendance', label: 'Attendance', icon: UserCheck },
     ],
   },
   {

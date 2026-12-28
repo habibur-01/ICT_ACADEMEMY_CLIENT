@@ -175,26 +175,6 @@ export function TeacherLayout() {
           ))}
         </nav>
 
-        <div className="mx-3 mb-3 rounded-xl bg-white/5 border border-white/10 p-2.5 space-y-1 shrink-0">
-          <p className="px-2 pb-1 text-[11px] font-medium text-slate-400">Switch Portal</p>
-          <Link
-            to="/student"
-            className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-xs font-medium text-slate-200 hover:bg-white/10"
-          >
-            <BookOpen className="h-3.5 w-3.5" />
-            Student View
-          </Link>
-          {profile?.role === 'admin' && (
-            <Link
-              to="/admin"
-              className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-xs font-medium text-slate-200 hover:bg-white/10"
-            >
-              <Shield className="h-3.5 w-3.5" />
-              Admin Console
-            </Link>
-          )}
-        </div>
-
         <div className="border-t border-white/10 p-4 space-y-2 shrink-0">
           <Link
             to="/"
@@ -243,6 +223,7 @@ export function TeacherLayout() {
                   if (!q) return;
                   if (q.includes('exam') || q.includes('quiz')) navigate('/teacher/exams');
                   else if (q.includes('live') || q.includes('class')) navigate('/teacher/live-classes');
+                  else if (q.includes('attend')) navigate('/teacher/attendance');
                   else if (q.includes('forum') || q.includes('discuss')) navigate('/teacher/discussions');
                   else if (q.includes('assign')) navigate('/teacher/assignments');
                   else if (q.includes('material') || q.includes('note')) navigate('/teacher/materials');
