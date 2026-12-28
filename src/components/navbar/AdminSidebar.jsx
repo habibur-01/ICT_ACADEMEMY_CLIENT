@@ -209,30 +209,6 @@ export default function AdminSidebar({ isOpen, onClose }) {
           ))}
         </nav>
 
-        <div className="mx-3 mb-3 shrink-0 space-y-1 rounded-xl border border-white/10 bg-white/5 p-2.5">
-          <p className="px-2 pb-1 text-[11px] font-medium text-slate-400">
-            Preview Portals
-          </p>
-
-          <Link
-            to="/student"
-            onClick={closeSidebar}
-            className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-xs font-medium text-slate-200 hover:bg-white/10"
-          >
-            <BookOpen className="h-3.5 w-3.5" />
-            Student Portal
-          </Link>
-
-          <Link
-            to="/teacher"
-            onClick={closeSidebar}
-            className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-xs font-medium text-slate-200 hover:bg-white/10"
-          >
-            <Shield className="h-3.5 w-3.5" />
-            Teacher Portal
-          </Link>
-        </div>
-
         <div className="shrink-0 space-y-2 border-t border-white/10 p-4">
           <Link
             to="/"

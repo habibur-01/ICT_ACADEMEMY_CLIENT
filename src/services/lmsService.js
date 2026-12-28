@@ -195,6 +195,86 @@ export const deleteCourseLesson = async (id) => {
   await api.delete(`/api/admin/lessons/${id}`);
 };
 
+export const fetchTeacherCourses = async () => {
+  const { data } = await api.get("/api/teacher/courses");
+  const courses = data?.data ?? data;
+  return Array.isArray(courses) ? courses : [];
+};
+
+export const fetchTeacherModules = async () => {
+  const { data } = await api.get("/api/teacher/modules");
+  const rows = data?.data ?? data;
+  return Array.isArray(rows)
+    ? rows.map((module) => toModule(module, module.course || { id: module.course_id, title: "" }))
+    : [];
+};
+
+export const createTeacherModule = async (payload) => {
+  const { data } = await api.post(`/api/teacher/courses/${payload.courseId}/modules`, {
+    title: payload.title,
+    description: payload.description || null,
+    position: payload.order,
+  });
+  return toModule(data?.data ?? data, { id: payload.courseId, title: payload.courseTitle || "" });
+};
+
+export const updateTeacherModule = async (id, patch) => {
+  const { data } = await api.patch(`/api/teacher/modules/${id}`, {
+    title: patch.title,
+    description: patch.description || null,
+    position: patch.order,
+  });
+  return data?.data ?? data;
+};
+
+export const deleteTeacherModule = async (id) => {
+  await api.delete(`/api/teacher/modules/${id}`);
+};
+
+export const fetchTeacherLessons = async () => {
+  const { data } = await api.get("/api/teacher/lessons");
+  const rows = data?.data ?? data;
+  return Array.isArray(rows)
+    ? rows.map((lesson) =>
+        toLesson(
+          lesson,
+          { id: lesson.module?.id ?? lesson.module_id, title: lesson.module?.title || "" },
+          lesson.module?.course || { id: lesson.module?.course_id, title: "" }
+        )
+      )
+    : [];
+};
+
+export const createTeacherLesson = async (payload) => {
+  const { data } = await api.post(`/api/teacher/modules/${payload.moduleId}/lessons`, {
+    title: payload.title,
+    video_url: payload.type === "note" ? null : payload.contentUrl || null,
+    content: payload.summary || null,
+    duration: Number(payload.durationMinutes) || 0,
+    position: Number(payload.order) || 0,
+  });
+  return toLesson(
+    data?.data ?? data,
+    { id: payload.moduleId, title: payload.moduleTitle },
+    { id: payload.courseId, title: payload.courseTitle || "" }
+  );
+};
+
+export const updateTeacherLesson = async (id, patch) => {
+  const { data } = await api.patch(`/api/teacher/lessons/${id}`, {
+    title: patch.title,
+    video_url: patch.type === "note" ? null : patch.contentUrl || null,
+    content: patch.summary || null,
+    duration: Number(patch.durationMinutes) || 0,
+    position: Number(patch.order) || 0,
+  });
+  return data?.data ?? data;
+};
+
+export const deleteTeacherLesson = async (id) => {
+  await api.delete(`/api/teacher/lessons/${id}`);
+};
+
 export const fetchLessonProgress = async () => lsGet("lesson_progress", {});
 
 export const toggleLessonCompletion = async (courseId, lessonId) => {

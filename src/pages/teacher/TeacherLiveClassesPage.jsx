@@ -1,276 +1,396 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { Calendar, Clock, Loader2, Plus, Trash2, Users } from "lucide-react";
+import {
+  Calendar,
+  CheckCircle2,
+  Clock,
+  ExternalLink,
+  Link2,
+  Loader2,
+  Radio,
+  Users,
+  Video,
+  X,
+} from "lucide-react";
 import { api } from "../../api/client";
-import { FormInput, SelectField } from "../../components/ui";
+import { SelectField } from "../../components/ui";
+import { errorToast, successToast } from "../../utils/alert";
 
-function defaultDateTimeLocal() {
-	const d = new Date(Date.now() + 60 * 60 * 1000);
-	d.setMinutes(0, 0, 0);
-	const pad = (n) => String(n).padStart(2, "0");
-	return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
-}
+const STATUS_STYLE = {
+  scheduled: "border-[var(--ac)]/30 bg-[var(--ac)]/10 text-[var(--ac)]",
+  live: "border-emerald-500/30 bg-emerald-500/10 text-emerald-600",
+  completed: "border-[var(--bd)] bg-[var(--bg)] text-[var(--mu)]",
+  cancelled: "border-rose-500/30 bg-rose-500/10 text-rose-600",
+};
+
+const getErrMsg = (err, fallback) =>
+  err?.response?.data?.message || err?.message || fallback;
 
 export function TeacherLiveClassesPage() {
-	const [courses, setCourses] = useState([]);
-	const [batches, setBatches] = useState([]);
-	const [classes, setClasses] = useState([]);
-	const [loading, setLoading] = useState(true);
-	const [courseId, setCourseId] = useState("");
-	const [batchId, setBatchId] = useState("");
-	const [title, setTitle] = useState("");
-	const [startsAt, setStartsAt] = useState(defaultDateTimeLocal);
-	const [duration, setDuration] = useState(60);
-	const [zoomUrl, setZoomUrl] = useState("https://meet.google.com/");
-	const [creating, setCreating] = useState(false);
-	const [error, setError] = useState("");
+  const [courses, setCourses] = useState([]);
+  const [batches, setBatches] = useState([]);
+  const [classes, setClasses] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [courseFilter, setCourseFilter] = useState("all");
+  const [batchFilter, setBatchFilter] = useState("all");
+  const [busyId, setBusyId] = useState(null);
 
-	useEffect(() => {
-		let active = true;
-		Promise.all([
-			api.get("/api/teacher/courses"),
-			api.get("/api/teacher/batches"),
-			api.get("/api/teacher/live-classes"),
-		])
-			.then(([cRes, bRes, lRes]) => {
-				if (!active) return;
-				const cList = cRes.data?.data ?? cRes.data ?? [];
-				const bList = bRes.data?.data ?? bRes.data ?? [];
-				const lList = lRes.data?.data ?? lRes.data ?? [];
-				setCourses(Array.isArray(cList) ? cList : []);
-				setBatches(Array.isArray(bList) ? bList : []);
-				setClasses(Array.isArray(lList) ? lList : []);
-				if (Array.isArray(cList) && cList.length > 0) {
-					setCourseId(String(cList[0].id));
-				}
-			})
-			.catch(() => {
-				if (active) setError("Failed to load courses or live classes.");
-			})
-			.finally(() => {
-				if (active) setLoading(false);
-			});
-		return () => {
-			active = false;
-		};
-	}, []);
+  const [linkModalClass, setLinkModalClass] = useState(null);
+  const [zoomUrl, setZoomUrl] = useState("");
+  const [applyToAllUpcoming, setApplyToAllUpcoming] = useState(false);
+  const [savingLink, setSavingLink] = useState(false);
 
-	const courseBatches = useMemo(
-		() => batches.filter((b) => String(b.course_id) === String(courseId)),
-		[batches, courseId],
-	);
+  const loadData = async () => {
+    setLoading(true);
+    try {
+      const [cRes, bRes, lRes] = await Promise.all([
+        api.get("/api/teacher/courses"),
+        api.get("/api/teacher/batches"),
+        api.get("/api/teacher/live-classes"),
+      ]);
+      const cList = cRes.data?.data ?? cRes.data ?? [];
+      const bList = bRes.data?.data ?? bRes.data ?? [];
+      const lList = lRes.data?.data ?? lRes.data ?? [];
+      setCourses(Array.isArray(cList) ? cList : []);
+      setBatches(Array.isArray(bList) ? bList : []);
+      setClasses(Array.isArray(lList) ? lList : []);
+    } catch (err) {
+      errorToast(getErrMsg(err, "Failed to load live class schedules."));
+    } finally {
+      setLoading(false);
+    }
+  };
 
-	useEffect(() => {
-		if (batchId && !courseBatches.some((b) => String(b.id) === String(batchId))) {
-			setBatchId("");
-		}
-	}, [courseBatches, batchId]);
+  useEffect(() => {
+    loadData();
+  }, []);
 
-	const handleCreate = async (e) => {
-		e.preventDefault();
-		if (!courseId || !title.trim()) return;
-		setCreating(true);
-		setError("");
-		try {
-			const res = await api.post("/api/teacher/live-classes", {
-				course_id: Number(courseId),
-				batch_id: batchId ? Number(batchId) : null,
-				title: title.trim(),
-				starts_at: new Date(startsAt).toISOString(),
-				duration: Number(duration),
-				zoom_url: zoomUrl.trim(),
-			});
-			const created = res.data?.data ?? res.data;
-			if (created) setClasses((prev) => [created, ...prev]);
-			setTitle("");
-		} catch (err) {
-			setError(err?.response?.data?.message || "Failed to schedule live class.");
-		} finally {
-			setCreating(false);
-		}
-	};
+  const courseBatches = useMemo(() => {
+    if (courseFilter === "all") return batches;
+    return batches.filter((b) => String(b.course_id) === String(courseFilter));
+  }, [batches, courseFilter]);
 
-	const handleStatus = async (id, status) => {
-		try {
-			const res = await api.patch(`/api/teacher/live-classes/${id}`, { status });
-			const updated = res.data?.data ?? res.data;
-			setClasses((prev) => prev.map((c) => (c.id === id ? (updated || { ...c, status }) : c)));
-		} catch (err) {
-			setError(err?.response?.data?.message || "Failed to update status.");
-		}
-	};
+  const filteredClasses = useMemo(
+    () =>
+      classes.filter((cls) => {
+        if (courseFilter !== "all" && String(cls.course_id) !== String(courseFilter)) {
+          return false;
+        }
+        if (batchFilter !== "all" && String(cls.batch_id) !== String(batchFilter)) {
+          return false;
+        }
+        return true;
+      }),
+    [classes, courseFilter, batchFilter]
+  );
 
-	const handleDelete = async (id) => {
-		try {
-			await api.delete(`/api/teacher/live-classes/${id}`);
-			setClasses((prev) => prev.filter((c) => c.id !== id));
-		} catch (err) {
-			setError(err?.response?.data?.message || "Failed to delete live class.");
-		}
-	};
+  const openLinkModal = (cls) => {
+    setLinkModalClass(cls);
+    setZoomUrl(cls.zoom_url || "");
+    setApplyToAllUpcoming(false);
+  };
 
-	return (
-		<div className="space-y-8">
-			<div>
-				<h1 className="text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white">
-					Manage Live Classes
-				</h1>
-				<p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
-					Schedule batch-wise live classes. Students can join only during the scheduled class window.
-				</p>
-			</div>
+  const handleSaveLink = async (e) => {
+    e.preventDefault();
+    if (!linkModalClass) return;
+    const trimmed = zoomUrl.trim();
+    if (!trimmed) {
+      errorToast("Please enter a valid meeting link.");
+      return;
+    }
+    setSavingLink(true);
+    try {
+      await api.patch(`/api/teacher/live-classes/${linkModalClass.id}`, {
+        zoom_url: trimmed,
+        apply_to_all_upcoming: applyToAllUpcoming,
+      });
+      successToast(
+        applyToAllUpcoming
+          ? "Meeting link applied to all upcoming classes."
+          : "Meeting link updated successfully."
+      );
+      setLinkModalClass(null);
+      await loadData();
+    } catch (err) {
+      errorToast(getErrMsg(err, "Failed to update meeting link."));
+    } finally {
+      setSavingLink(false);
+    }
+  };
 
-			{error && (
-				<div className="rounded-xl border border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-950/40 px-4 py-3 text-xs font-medium text-red-700 dark:text-red-300">
-					{error}
-				</div>
-			)}
+  const handleStatusChange = async (cls, nextStatus) => {
+    setBusyId(cls.id);
+    try {
+      const { data } = await api.patch(`/api/teacher/live-classes/${cls.id}`, {
+        status: nextStatus,
+      });
+      const updated = data?.data ?? data;
+      setClasses((prev) =>
+        prev.map((item) => (item.id === cls.id ? { ...item, ...updated, status: nextStatus } : item))
+      );
+      successToast(`Class marked as ${nextStatus}.`);
+    } catch (err) {
+      errorToast(getErrMsg(err, "Failed to update class status."));
+    } finally {
+      setBusyId(null);
+    }
+  };
 
-			<form
-				onSubmit={handleCreate}
-				className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111834] p-6 space-y-4"
-			>
-				<h2 className="text-base font-bold text-slate-900 dark:text-white">
-					Schedule New Batch Session
-				</h2>
-				<div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-					<SelectField
-						value={courseId}
-						onChange={setCourseId}
-						searchable
-						searchPlaceholder="Search course..."
-						options={courses.map((c) => ({
-							value: String(c.id),
-							label: c.title,
-						}))}
-					/>
-					<SelectField
-						value={batchId}
-						onChange={setBatchId}
-						placeholder="All Batches (Optional)"
-						options={[
-							{ value: "", label: "All Batches (Course-wide)" },
-							...courseBatches.map((b) => ({
-								value: String(b.id),
-								label: b.code ? `${b.name} (${b.code})` : b.name,
-							})),
-						]}
-					/>
-					<FormInput
-						type="text"
-						value={title}
-						maxLength={140}
-						required
-						onChange={(e) => setTitle(e.target.value)}
-						placeholder="Session topic (e.g. HTML Forms & Tables)"
-					/>
-					<FormInput
-						type="datetime-local"
-						value={startsAt}
-						required
-						onChange={(e) => setStartsAt(e.target.value)}
-					/>
-					<FormInput
-						type="number"
-						min={15}
-						max={480}
-						value={duration}
-						onChange={(e) => setDuration(Number(e.target.value))}
-						placeholder="Duration (minutes)"
-					/>
-					<FormInput
-						type="url"
-						required
-						value={zoomUrl}
-						onChange={(e) => setZoomUrl(e.target.value)}
-						placeholder="https://meet.google.com/... or https://zoom.us/..."
-					/>
-				</div>
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[var(--bd)] pb-4">
+        <div>
+          <h1 className="text-2xl font-extrabold tracking-tight text-[var(--tx)]">
+            Live Class Schedule
+          </h1>
+          <p className="mt-1 text-sm text-[var(--mu)]">
+            View schedules managed by Admin, submit your meeting links, and take class attendance.
+          </p>
+        </div>
 
-				<button
-					type="submit"
-					disabled={creating || !courseId}
-					className="inline-flex items-center gap-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 px-5 py-2.5 text-sm font-semibold text-white"
-				>
-					{creating ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
-					Publish Live Class
-				</button>
-			</form>
+        <div className="flex flex-wrap items-center gap-2">
+          <SelectField
+            value={courseFilter}
+            onChange={(val) => {
+              setCourseFilter(val);
+              setBatchFilter("all");
+            }}
+            searchable
+            searchPlaceholder="Search course..."
+            aria-label="Filter by course"
+            className="min-w-[200px]"
+            buttonClassName="py-2 text-xs font-semibold"
+            options={[
+              { value: "all", label: "All Assigned Courses" },
+              ...courses.map((c) => ({ value: String(c.id), label: c.title })),
+            ]}
+          />
+          <SelectField
+            value={batchFilter}
+            onChange={setBatchFilter}
+            searchable
+            searchPlaceholder="Search batch..."
+            aria-label="Filter by batch"
+            className="min-w-[170px]"
+            buttonClassName="py-2 text-xs font-semibold"
+            options={[
+              { value: "all", label: "All Batches" },
+              ...courseBatches.map((b) => ({ value: String(b.id), label: b.name })),
+            ]}
+          />
+        </div>
+      </div>
 
-			{loading ? (
-				<div className="flex items-center gap-2 py-8 text-sm text-slate-500">
-					<Loader2 className="h-4 w-4 animate-spin text-indigo-500" />
-					Loading classes…
-				</div>
-			) : classes.length === 0 ? (
-				<div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111834] p-8 text-center text-sm text-slate-500">
-					No live classes scheduled yet.
-				</div>
-			) : (
-				<div className="space-y-3">
-					{classes.map((cls) => (
-						<div
-							key={cls.id}
-							className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111834] p-4"
-						>
-							<div className="space-y-1">
-								<div className="flex flex-wrap items-center gap-2">
-									<p className="text-sm font-bold text-slate-900 dark:text-white">
-										{cls.title}
-									</p>
-									{cls.batch?.name && (
-										<span className="rounded-md bg-indigo-50 dark:bg-indigo-950/60 px-2 py-0.5 text-[11px] font-semibold text-indigo-600 dark:text-indigo-300">
-											{cls.batch.name}
-										</span>
-									)}
-								</div>
-								<p className="flex flex-wrap items-center gap-3 text-xs text-slate-500 dark:text-slate-400">
-									<span>{cls.course?.title}</span>
-									<span className="inline-flex items-center gap-1">
-										<Calendar className="h-3.5 w-3.5" />
-										{new Date(cls.starts_at).toLocaleString()}
-									</span>
-									<span className="inline-flex items-center gap-1">
-										<Clock className="h-3.5 w-3.5" />
-										{cls.duration} min
-									</span>
-								</p>
-							</div>
-							<div className="flex flex-wrap items-center gap-2">
-								{["scheduled", "live", "completed"].map((st) => (
-									<button
-										key={st}
-										onClick={() => handleStatus(cls.id, st)}
-										className={`rounded-lg px-3 py-1.5 text-xs font-semibold capitalize transition-colors ${
-											cls.status === st
-												? st === "live"
-													? "bg-red-600 text-white"
-													: "bg-indigo-600 text-white"
-												: "bg-slate-100 dark:bg-[#182246] text-slate-600 dark:text-slate-300"
-										}`}
-									>
-										{st}
-									</button>
-								))}
-								<Link
-									to={`/teacher/attendance?classId=${cls.id}`}
-									className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 px-3 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#182246]"
-								>
-									<Users className="h-3.5 w-3.5" />
-									Attendance
-								</Link>
-								<button
-									onClick={() => handleDelete(cls.id)}
-									className="rounded-lg p-1.5 text-slate-400 hover:text-red-600"
-									title="Delete class"
-								>
-									<Trash2 className="h-4 w-4" />
-								</button>
-							</div>
-						</div>
-					))}
-				</div>
-			)}
-		</div>
-	);
+      {loading ? (
+        <div className="flex items-center gap-2 py-12 text-sm text-[var(--mu)]">
+          <Loader2 className="h-4 w-4 animate-spin text-[var(--ac)]" />
+          Loading class schedules…
+        </div>
+      ) : filteredClasses.length === 0 ? (
+        <div className="rounded-2xl border border-dashed border-[var(--bd)] bg-[var(--cd)] p-10 text-center">
+          <Video className="h-8 w-8 text-[var(--mu)] mx-auto mb-2" />
+          <p className="text-sm font-semibold text-[var(--tx)]">No live class schedules found</p>
+          <p className="mt-1 text-xs text-[var(--mu)]">
+            Schedules added by Admin for your assigned courses and batches will appear here.
+          </p>
+        </div>
+      ) : (
+        <div className="space-y-3">
+          {filteredClasses.map((cls) => {
+            const startDate = new Date(cls.starts_at);
+            const hasLink = Boolean(cls.zoom_url && cls.zoom_url.trim());
+            const statusClass = STATUS_STYLE[cls.status] || STATUS_STYLE.scheduled;
+
+            return (
+              <div
+                key={cls.id}
+                className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[var(--bd)] bg-[var(--cd)] p-4 sm:p-5 transition-colors hover:border-[var(--ac)]/40"
+              >
+                <div className="space-y-1.5 min-w-[260px] flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span
+                      className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-semibold capitalize ${statusClass}`}
+                    >
+                      {cls.status === "live" && <Radio className="h-3 w-3 animate-pulse" />}
+                      {cls.status}
+                    </span>
+                    <span className="rounded-md bg-[var(--bg)] border border-[var(--bd)] px-2 py-0.5 text-[11px] font-semibold text-[var(--tx)]">
+                      {cls.course?.title || "Course"}
+                    </span>
+                    {cls.batch?.name && (
+                      <span className="rounded-md bg-[var(--ac)]/10 px-2 py-0.5 text-[11px] font-semibold text-[var(--ac)]">
+                        {cls.batch.name}
+                      </span>
+                    )}
+                  </div>
+
+                  <h3 className="text-base font-bold text-[var(--tx)]">{cls.title}</h3>
+
+                  <div className="flex flex-wrap items-center gap-4 text-xs text-[var(--mu)]">
+                    <span className="inline-flex items-center gap-1.5">
+                      <Calendar className="h-3.5 w-3.5" />
+                      {startDate.toLocaleDateString(undefined, {
+                        weekday: "short",
+                        year: "numeric",
+                        month: "short",
+                        day: "numeric",
+                      })}
+                    </span>
+                    <span className="inline-flex items-center gap-1.5">
+                      <Clock className="h-3.5 w-3.5" />
+                      {startDate.toLocaleTimeString(undefined, {
+                        hour: "2-digit",
+                        minute: "2-digit",
+                      })}{" "}
+                      ({cls.duration} min)
+                    </span>
+                    {hasLink ? (
+                      <a
+                        href={cls.zoom_url}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-1 font-semibold text-[var(--ac)] hover:underline"
+                      >
+                        <ExternalLink className="h-3.5 w-3.5" />
+                        Join Meeting Link
+                      </a>
+                    ) : (
+                      <span className="text-amber-600 font-medium">No meeting link submitted yet</span>
+                    )}
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => openLinkModal(cls)}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--ac)]/30 bg-[var(--ac)]/10 px-3 py-2 text-xs font-semibold text-[var(--ac)] hover:bg-[var(--ac)] hover:text-white transition-colors"
+                  >
+                    <Link2 className="h-3.5 w-3.5" />
+                    {hasLink ? "Update Link" : "Submit Link"}
+                  </button>
+
+                  {cls.status === "scheduled" && (
+                    <button
+                      type="button"
+                      disabled={busyId === cls.id}
+                      onClick={() => handleStatusChange(cls, "live")}
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 px-3 py-2 text-xs font-semibold text-white"
+                    >
+                      <Radio className="h-3.5 w-3.5" />
+                      Start Live
+                    </button>
+                  )}
+
+                  {cls.status === "live" && (
+                    <button
+                      type="button"
+                      disabled={busyId === cls.id}
+                      onClick={() => handleStatusChange(cls, "completed")}
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--bd)] bg-[var(--bg)] hover:bg-[var(--cd)] disabled:opacity-50 px-3 py-2 text-xs font-semibold text-[var(--tx)]"
+                    >
+                      <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+                      Complete
+                    </button>
+                  )}
+
+                  <Link
+                    to={`/teacher/live-classes/${cls.id}/attendance`}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--bd)] bg-[var(--bg)] px-3 py-2 text-xs font-semibold text-[var(--tx)] hover:border-[var(--ac)]/50"
+                  >
+                    <Users className="h-3.5 w-3.5" />
+                    Attendance
+                  </Link>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {linkModalClass && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div
+            className="fixed inset-0 bg-slate-950/60"
+            onClick={() => setLinkModalClass(null)}
+            aria-hidden="true"
+          />
+          <form
+            onSubmit={handleSaveLink}
+            className="relative z-10 w-full max-w-md rounded-2xl border border-[var(--bd)] bg-[var(--cd)] shadow-2xl overflow-hidden"
+          >
+            <div className="flex items-center justify-between px-5 py-4 border-b border-[var(--bd)]">
+              <div>
+                <h3 className="text-base font-bold text-[var(--tx)]">
+                  Submit Meeting Link
+                </h3>
+                <p className="text-xs text-[var(--mu)] mt-0.5 line-clamp-1">
+                  {linkModalClass.title}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setLinkModalClass(null)}
+                className="p-1 text-[var(--mu)] hover:text-[var(--tx)]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="p-5 space-y-4">
+              <div>
+                <label className="block text-xs font-semibold text-[var(--tx)] mb-1">
+                  Meeting URL (Google Meet / Zoom)
+                </label>
+                <input
+                  type="url"
+                  required
+                  value={zoomUrl}
+                  onChange={(e) => setZoomUrl(e.target.value)}
+                  placeholder="https://meet.google.com/xxx-xxxx-xxx"
+                  className="w-full rounded-lg border border-[var(--bd)] bg-[var(--bg)] px-3 py-2 text-sm text-[var(--tx)]"
+                />
+              </div>
+
+              <label className="flex items-start gap-2.5 text-xs text-[var(--tx)] cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={applyToAllUpcoming}
+                  onChange={(e) => setApplyToAllUpcoming(e.target.checked)}
+                  className="mt-0.5 rounded border-[var(--bd)]"
+                />
+                <span>
+                  <span className="font-semibold block">
+                    Apply to all upcoming classes
+                  </span>
+                  <span className="text-[var(--mu)]">
+                    Use this same meeting link for all upcoming scheduled sessions in{" "}
+                    {linkModalClass.batch?.name || linkModalClass.course?.title}.
+                  </span>
+                </span>
+              </label>
+            </div>
+
+            <div className="flex justify-end gap-2 px-5 py-3.5 border-t border-[var(--bd)] bg-[var(--bg)]">
+              <button
+                type="button"
+                onClick={() => setLinkModalClass(null)}
+                className="rounded-lg border border-[var(--bd)] bg-[var(--cd)] px-4 py-2 text-xs font-semibold text-[var(--tx)]"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={savingLink}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--ac)] hover:opacity-90 disabled:opacity-50 px-4 py-2 text-xs font-semibold text-white"
+              >
+                {savingLink && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                Save Meeting Link
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+    </div>
+  );
 }

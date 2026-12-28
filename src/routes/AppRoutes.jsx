@@ -122,14 +122,15 @@ export function AppRoutes() {
 
         <Route path="/forgot-password" element={<ForgotPasswordPage />} />
         <Route path="/verify-email" element={<VerifyEmailPage />} />
-        <Route path="/unauthorized" element={<UnauthorizedPage />} />
       </Route>
 
-      {/* Protected Student Routes (Students, Teachers & Admins can inspect Student View) */}
+      <Route path="/unauthorized" element={<UnauthorizedPage />} />
+
+      {/* Protected Student Routes */}
       <Route
         path="/student"
         element={
-          <ProtectedRoute allowedRoles={["student", "teacher", "admin"]}>
+          <ProtectedRoute allowedRoles={["student"]}>
             <StudentLayout />
           </ProtectedRoute>
         }
@@ -154,7 +155,7 @@ export function AppRoutes() {
       <Route
         path="/teacher"
         element={
-          <ProtectedRoute allowedRoles={["teacher", "admin"]}>
+          <ProtectedRoute allowedRoles={["teacher"]}>
             <TeacherLayout />
           </ProtectedRoute>
         }
@@ -173,6 +174,7 @@ export function AppRoutes() {
         <Route path="exams/evaluate" element={<TeacherExamsPage mode="evaluate" />} />
         <Route path="assignments" element={<TeacherAssignmentsPage />} />
         <Route path="live-classes" element={<TeacherLiveClassesPage />} />
+        <Route path="live-classes/:classId/attendance" element={<TeacherAttendancePage />} />
         <Route path="results" element={<TeacherExamsPage mode="results" />} />
         {/* COMMUNICATION */}
         <Route path="announcements" element={<TeacherAnnouncementsPage />} />
