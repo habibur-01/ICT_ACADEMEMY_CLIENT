@@ -20,6 +20,7 @@ import {
   X,
 } from "lucide-react";
 import { useExamDetail, useExamSystem } from "../../hooks/useExamSystem";
+import { api } from "../../api/client";
 import { FormInput, SelectField } from "../ui";
 import { confirmAction, errorToast } from "../../utils/alert";
 
@@ -88,6 +89,31 @@ export default function ExamWorkspace({ scope = "admin", mode = "overview" }) {
   const courses = Array.isArray(coursesQuery.data) ? coursesQuery.data : [];
   const batches = Array.isArray(batchesQuery.data) ? batchesQuery.data : [];
   const attempts = Array.isArray(attemptsQuery.data) ? attemptsQuery.data : [];
+  const [modalCourseId, setModalCourseId] = useState("");
+  const [modalCourseModules, setModalCourseModules] = useState([]);
+
+  useEffect(() => {
+    if (!examModalOpen) return;
+    const cid = modalCourseId || (editingExam?.course_id ? String(editingExam.course_id) : courses[0]?.id ? String(courses[0].id) : "");
+    if (!cid) {
+      setModalCourseModules([]);
+      return;
+    }
+    let active = true;
+    api
+      .get(`${isAdmin ? "/api/admin" : "/api/teacher"}/courses/${cid}/modules`)
+      .then((res) => {
+        if (!active) return;
+        const list = res.data?.data ?? res.data ?? [];
+        setModalCourseModules(Array.isArray(list) ? list : []);
+      })
+      .catch(() => {
+        if (active) setModalCourseModules([]);
+      });
+    return () => {
+      active = false;
+    };
+  }, [examModalOpen, modalCourseId, editingExam, courses, isAdmin]);
 
   useEffect(() => {
     if (!selectedExamId && exams.length > 0) {
@@ -251,6 +277,14 @@ export default function ExamWorkspace({ scope = "admin", mode = "overview" }) {
     URL.revokeObjectURL(url);
   };
 
+const toLocalInput = (val) => {
+  if (!val) return "";
+  const d = new Date(val);
+  if (!Number.isFinite(d.getTime())) return "";
+  const pad = (n) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+};
+
   const initialExamValues = editingExam
     ? {
         title: editingExam.title || "",
@@ -259,6 +293,11 @@ export default function ExamWorkspace({ scope = "admin", mode = "overview" }) {
         type: editingExam.type || "mcq",
         duration: String(editingExam.duration || 30),
         pass_marks: String(editingExam.pass_marks ?? 0),
+        starts_at: toLocalInput(editingExam.starts_at),
+        ends_at: toLocalInput(editingExam.ends_at),
+        required_module_id: editingExam.required_module_id
+          ? String(editingExam.required_module_id)
+          : "",
         description: editingExam.description || "",
       }
     : {
@@ -268,6 +307,9 @@ export default function ExamWorkspace({ scope = "admin", mode = "overview" }) {
         type: "mcq",
         duration: "30",
         pass_marks: "40",
+        starts_at: "",
+        ends_at: "",
+        required_module_id: "",
         description: "",
       };
 
@@ -919,6 +961,10 @@ export default function ExamWorkspace({ scope = "admin", mode = "overview" }) {
               enableReinitialize
               validationSchema={examSchema}
               onSubmit={(values, { resetForm }) => {
+                const selectedCourse = courses.find(
+                  (c) => String(c.id) === String(values.course_id)
+                );
+                const isRecorded = selectedCourse?.delivery_mode === "recorded";
                 const payload = {
                   title: values.title.trim(),
                   course_id: Number(values.course_id),
@@ -926,6 +972,17 @@ export default function ExamWorkspace({ scope = "admin", mode = "overview" }) {
                   type: values.type,
                   duration: Number(values.duration),
                   pass_marks: Number(values.pass_marks),
+                  starts_at:
+                    !isRecorded && values.starts_at
+                      ? new Date(values.starts_at).toISOString()
+                      : null,
+                  ends_at:
+                    !isRecorded && values.ends_at
+                      ? new Date(values.ends_at).toISOString()
+                      : null,
+                  required_module_id: values.required_module_id
+                    ? Number(values.required_module_id)
+                    : null,
                   description: values.description.trim() || null,
                 };
                 if (editingExam) {
@@ -952,6 +1009,10 @@ export default function ExamWorkspace({ scope = "admin", mode = "overview" }) {
                 const courseBatches = batches.filter(
                   (b) => String(b.course_id) === String(values.course_id)
                 );
+                const selectedCourse = courses.find(
+                  (c) => String(c.id) === String(values.course_id)
+                );
+                const isRecordedCourse = selectedCourse?.delivery_mode === "recorded";
                 return (
                   <form onSubmit={handleSubmit} className="space-y-4" noValidate>
                     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -983,6 +1044,8 @@ export default function ExamWorkspace({ scope = "admin", mode = "overview" }) {
                         onChange={(val) => {
                           setFieldValue("course_id", val);
                           setFieldValue("batch_id", "");
+                          setFieldValue("required_module_id", "");
+                          setModalCourseId(val);
                         }}
                         options={courses.map((c) => ({
                           value: String(c.id),
@@ -1020,6 +1083,39 @@ export default function ExamWorkspace({ scope = "admin", mode = "overview" }) {
                         min={0}
                         required
                       />
+
+                      {!isRecordedCourse ? (
+                        <>
+                          <FormInput
+                            name="starts_at"
+                            label="Exam Start Time (Optional)"
+                            type="datetime-local"
+                          />
+                          <FormInput
+                            name="ends_at"
+                            label="Exam End Time (Optional)"
+                            type="datetime-local"
+                          />
+                        </>
+                      ) : (
+                        <div className="sm:col-span-2 space-y-3">
+                          <SelectField
+                            name="required_module_id"
+                            label="Required Chapter to Unlock Quiz (Optional)"
+                            placeholder="No chapter lock (open anytime)"
+                            options={[
+                              { value: "", label: "No chapter lock (open anytime)" },
+                              ...modalCourseModules.map((m) => ({
+                                value: String(m.id),
+                                label: m.title,
+                              })),
+                            ]}
+                          />
+                          <div className="rounded-lg border border-indigo-200 bg-indigo-50/70 px-3 py-2 text-xs text-indigo-700">
+                            Recorded course exams have no fixed date/time window. Optionally select a chapter above so students must complete all lessons in that chapter before taking this quiz.
+                          </div>
+                        </div>
+                      )}
                     </div>
 
                     <FormInput

@@ -14,6 +14,7 @@ import {
   FileText,
   FolderOpen,
   Loader2,
+  Lock,
   PlayCircle,
   Video,
 } from "lucide-react";
@@ -171,9 +172,15 @@ export function CoursePlayerPage() {
         setOpenModules(expanded);
 
         const allLessons = publishedModules.flatMap((m) => m.lessons);
-        const firstLesson =
-          allLessons.find((l) => l.video_url || l.content) ?? allLessons[0];
-        setActiveLessonId(firstLesson?.id ?? null);
+        const completedFromServer = new Set(
+          allLessons.filter((l) => l.is_completed).map((l) => String(l.id))
+        );
+        setCompletedIds(completedFromServer);
+        const firstPlayable =
+          allLessons.find((l) => !l.is_locked && !l.is_completed) ??
+          allLessons.find((l) => !l.is_locked) ??
+          allLessons[0];
+        setActiveLessonId(firstPlayable?.id ?? null);
       })
       .catch((requestError) => {
         if (active) {
@@ -213,6 +220,13 @@ export function CoursePlayerPage() {
       ? lessons[activeIndex + 1]
       : null;
 
+  const isLessonLocked = (lessonId) => {
+    const idx = lessons.findIndex((l) => String(l.id) === String(lessonId));
+    if (idx <= 0) return false;
+    const prev = lessons[idx - 1];
+    return !completedIds.has(String(prev.id));
+  };
+
   const media = mediaSource(activeLesson?.video_url);
 
   const handleMarkComplete = async () => {
@@ -222,6 +236,17 @@ export function CoursePlayerPage() {
       const result = await certificateService.completeLesson(activeLesson.id);
       setCompletedIds((prev) => new Set(prev).add(String(activeLesson.id)));
       queryClient.invalidateQueries({ queryKey: ["student", "certificates"] });
+      const refreshedModules = await getStudentCourseModules(course.id).catch(() => null);
+      if (Array.isArray(refreshedModules)) {
+        setModules(
+          refreshedModules.map((module) => ({
+            ...module,
+            lessons: (module.lessons || []).filter(
+              (lesson) => lesson.is_published !== false
+            ),
+          }))
+        );
+      }
       if (result?.certificate) {
         setUnlockedCert(result.certificate);
         successToast("Course completed! Your certificate has been unlocked.");
@@ -629,7 +654,14 @@ export function CoursePlayerPage() {
                 <button
                   type="button"
                   disabled={!nextLesson}
-                  onClick={() => nextLesson && setActiveLessonId(nextLesson.id)}
+                  onClick={() => {
+                    if (!nextLesson) return;
+                    if (isLessonLocked(nextLesson.id)) {
+                      errorToast("Complete the current lesson first to unlock the next lesson.");
+                      return;
+                    }
+                    setActiveLessonId(nextLesson.id);
+                  }}
                   className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--bd)] px-3.5 py-2 text-xs font-semibold text-[var(--tx)] hover:bg-[var(--bg)] disabled:opacity-40"
                 >
                   Next Lesson
@@ -732,19 +764,32 @@ export function CoursePlayerPage() {
                             const isActive =
                               String(lesson.id) === String(activeLessonId);
                             const isDone = completedIds.has(String(lesson.id));
+                            const locked = isLessonLocked(lesson.id);
                             return (
                               <button
                                 key={lesson.id}
                                 type="button"
-                                onClick={() => setActiveLessonId(lesson.id)}
+                                onClick={() => {
+                                  if (locked) {
+                                    errorToast(
+                                      "Complete the previous lesson first to unlock this lesson."
+                                    );
+                                    return;
+                                  }
+                                  setActiveLessonId(lesson.id);
+                                }}
                                 className={`flex w-full items-start gap-3 px-4 py-3 text-left transition-colors ${
-                                  isActive
-                                    ? "bg-indigo-50 text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300"
-                                    : "text-[var(--tx)] hover:bg-[var(--bg)]"
+                                  locked
+                                    ? "opacity-60 cursor-not-allowed text-[var(--mu)]"
+                                    : isActive
+                                      ? "bg-indigo-50 text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300"
+                                      : "text-[var(--tx)] hover:bg-[var(--bg)]"
                                 }`}
                               >
                                 <span className="mt-0.5 shrink-0">
-                                  {isDone ? (
+                                  {locked ? (
+                                    <Lock size={15} className="text-[var(--mu)]" />
+                                  ) : isDone ? (
                                     <CheckCircle2
                                       size={16}
                                       className="text-emerald-600"

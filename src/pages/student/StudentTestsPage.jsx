@@ -137,55 +137,105 @@ export function StudentTestsPage() {
             </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-              {visibleCourseExams.map((exam) => (
-                <div
-                  key={exam.id}
-                  className="flex flex-col rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111834] p-6"
-                >
-                  <div className="flex items-center justify-between gap-2 text-xs">
-                    <span className="font-medium text-slate-500 dark:text-slate-400 truncate">
-                      {exam.course?.title}
-                      {exam.batch?.name ? ` · ${exam.batch.name}` : ""}
-                    </span>
-                    <span
-                      className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase shrink-0 ${
-                        exam.type === "written"
-                          ? "bg-amber-500/15 text-amber-600 dark:text-amber-400"
-                          : "bg-indigo-500/15 text-indigo-600 dark:text-indigo-300"
-                      }`}
-                    >
-                      {exam.type}
-                    </span>
-                  </div>
+              {visibleCourseExams.map((exam) => {
+                const now = Date.now();
+                const startMs = exam.starts_at ? new Date(exam.starts_at).getTime() : null;
+                const endMs = exam.ends_at ? new Date(exam.ends_at).getTime() : null;
+                const isScheduled = exam.course?.delivery_mode !== "recorded";
+                const isUpcoming = isScheduled && startMs && now < startMs;
+                const isEnded = isScheduled && endMs && now > endMs;
+                const alreadySubmitted = Number(exam.attempts_count || 0) > 0;
+                const hasNoQuestions = Number(exam.question_count || 0) === 0;
+                const prereqLocked =
+                  exam.prerequisite_module && !exam.prerequisite_module.is_unlocked;
 
-                  <h2 className="mt-2.5 text-lg font-bold text-slate-900 dark:text-white leading-snug">
-                    {exam.title}
-                  </h2>
-                  <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
-                    {exam.question_count} questions · {exam.total_marks} total marks
-                  </p>
-                  <div className="mt-3 flex items-center gap-4 text-xs text-slate-600 dark:text-slate-300 tabular-nums">
-                    <span className="inline-flex items-center gap-1">
-                      <Clock className="h-3.5 w-3.5 text-slate-400" />
-                      {exam.duration} min
-                    </span>
-                    <span className="inline-flex items-center gap-1">
-                      <ClipboardCheck className="h-3.5 w-3.5 text-slate-400" />
-                      {exam.attempts_count} attempt{exam.attempts_count === 1 ? "" : "s"}
-                    </span>
-                  </div>
+                return (
+                  <div
+                    key={exam.id}
+                    className="flex flex-col rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111834] p-6"
+                  >
+                    <div className="flex items-center justify-between gap-2 text-xs">
+                      <span className="font-medium text-slate-500 dark:text-slate-400 truncate">
+                        {exam.course?.title}
+                        {exam.batch?.name ? ` · ${exam.batch.name}` : ""}
+                      </span>
+                      <span
+                        className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase shrink-0 ${
+                          exam.type === "written"
+                            ? "bg-amber-500/15 text-amber-600 dark:text-amber-400"
+                            : "bg-indigo-500/15 text-indigo-600 dark:text-indigo-300"
+                        }`}
+                      >
+                        {exam.type}
+                      </span>
+                    </div>
 
-                  <div className="mt-auto pt-5">
-                    <Link
-                      to={`/student/tests/db-${exam.id}`}
-                      className="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-[#EE3B2B] hover:bg-[#D62F20] px-4 py-2.5 text-sm font-semibold text-white transition-colors"
-                    >
-                      {exam.attempts_count > 0 ? "Retake Exam" : "Start Exam"}
-                      <ArrowRight className="h-4 w-4" />
-                    </Link>
+                    <h2 className="mt-2.5 text-lg font-bold text-slate-900 dark:text-white leading-snug">
+                      {exam.title}
+                    </h2>
+                    <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
+                      {exam.question_count} questions · {exam.total_marks} total marks
+                    </p>
+                    <div className="mt-3 flex items-center gap-4 text-xs text-slate-600 dark:text-slate-300 tabular-nums">
+                      <span className="inline-flex items-center gap-1">
+                        <Clock className="h-3.5 w-3.5 text-slate-400" />
+                        {exam.duration} min
+                      </span>
+                      <span className="inline-flex items-center gap-1">
+                        <ClipboardCheck className="h-3.5 w-3.5 text-slate-400" />
+                        {alreadySubmitted ? "Submitted" : "Not attempted"}
+                      </span>
+                    </div>
+
+                    {isScheduled && (startMs || endMs) && (
+                      <p className="mt-2 text-[11px] font-medium text-indigo-600 dark:text-indigo-300">
+                        Window:{" "}
+                        {startMs ? new Date(startMs).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "Now"}
+                        {" – "}
+                        {endMs ? new Date(endMs).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "Open"}
+                      </p>
+                    )}
+
+                    <div className="mt-auto pt-5">
+                      {alreadySubmitted ? (
+                        <Link
+                          to={`/student/tests/db-${exam.id}`}
+                          className="w-full inline-flex items-center justify-center gap-2 rounded-lg border border-emerald-500/30 bg-emerald-500/10 hover:bg-emerald-500/20 px-4 py-2.5 text-sm font-semibold text-emerald-700 dark:text-emerald-300 transition-colors"
+                        >
+                          View Submission
+                          <ArrowRight className="h-4 w-4" />
+                        </Link>
+                      ) : isUpcoming ? (
+                        <div className="w-full inline-flex items-center justify-center gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 px-4 py-2.5 text-xs font-semibold text-amber-700 dark:text-amber-300">
+                          Starts {new Date(startMs).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}
+                        </div>
+                      ) : isEnded ? (
+                        <div className="w-full inline-flex items-center justify-center gap-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-100 dark:bg-[#182246] px-4 py-2.5 text-xs font-semibold text-slate-500 dark:text-slate-400">
+                          Exam Window Ended
+                        </div>
+                      ) : prereqLocked ? (
+                        <div className="w-full inline-flex items-center justify-center gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 px-4 py-2.5 text-xs font-semibold text-amber-700 dark:text-amber-300 text-center">
+                          Locked · Complete {exam.prerequisite_module.title} (
+                          {exam.prerequisite_module.completed_lessons}/
+                          {exam.prerequisite_module.total_lessons})
+                        </div>
+                      ) : hasNoQuestions ? (
+                        <div className="w-full inline-flex items-center justify-center gap-2 rounded-lg border border-indigo-500/30 bg-indigo-500/10 px-4 py-2.5 text-xs font-semibold text-indigo-700 dark:text-indigo-300">
+                          Upcoming · Questions Pending
+                        </div>
+                      ) : (
+                        <Link
+                          to={`/student/tests/db-${exam.id}`}
+                          className="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-[#EE3B2B] hover:bg-[#D62F20] px-4 py-2.5 text-sm font-semibold text-white transition-colors"
+                        >
+                          Start Exam
+                          <ArrowRight className="h-4 w-4" />
+                        </Link>
+                      )}
+                    </div>
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
 
