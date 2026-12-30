@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Formik } from "formik";
 import * as Yup from "yup";
 import {
+  Camera,
   GraduationCap,
   Loader2,
   Mail,
@@ -15,6 +16,7 @@ import {
 } from "lucide-react";
 import { api } from "../../api/client";
 import { FormInput, SelectField } from "../../components/ui";
+import { pick } from "../../utils/image";
 import { confirmAction, errorToast, successToast } from "../../utils/alert";
 
 const createInstructorSchema = Yup.object({
@@ -108,6 +110,7 @@ export function AdminInstructorsPage() {
           bio: values.bio?.trim() || null,
           status: values.status || "active",
           track: values.track || "HSC",
+          photo: values.photo || null,
         });
         const updated = res.data?.data ?? res.data;
         if (updated) {
@@ -126,6 +129,7 @@ export function AdminInstructorsPage() {
           expertise: values.expertise?.trim() || null,
           bio: values.bio?.trim() || null,
           track: values.track || "HSC",
+          photo: values.photo || null,
         });
         const created = res.data?.data ?? res.data;
         if (created) {
@@ -332,6 +336,7 @@ export function AdminInstructorsPage() {
                 phone: editing?.phone || "",
                 expertise: editing?.expertise || "",
                 bio: editing?.bio || "",
+                photo: editing?.photo || "",
                 status: editing?.status || "active",
                 track: editing?.user?.track || "HSC",
               }}
@@ -340,8 +345,53 @@ export function AdminInstructorsPage() {
               }
               onSubmit={handleSubmit}
             >
-              {({ handleSubmit: onFormSubmit }) => (
+              {({ handleSubmit: onFormSubmit, values, setFieldValue }) => (
                 <form onSubmit={onFormSubmit} noValidate className="p-6 space-y-4">
+                  {/* Photo Upload */}
+                  <div className="flex items-center gap-4 rounded-xl border border-[var(--bd)] bg-[var(--bg)] p-3.5">
+                    {values.photo ? (
+                      <img
+                        src={values.photo}
+                        alt="Instructor preview"
+                        className="h-16 w-16 rounded-full object-cover border-2 border-[var(--bd)] shrink-0"
+                      />
+                    ) : (
+                      <div className="flex h-16 w-16 items-center justify-center rounded-full bg-indigo-500/10 text-indigo-600 shrink-0">
+                        <Camera className="h-6 w-6" />
+                      </div>
+                    )}
+                    <div className="min-w-0 flex-1 space-y-1">
+                      <p className="text-xs font-bold text-[var(--tx)]">
+                        Instructor Photo (Optional)
+                      </p>
+                      <p className="text-[11px] text-[var(--mu)]">
+                        Upload a square portrait (PNG/JPG). Shown on the homepage faculty slider.
+                      </p>
+                      <div className="flex flex-wrap items-center gap-2 pt-1">
+                        <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-[var(--ac)] px-3 py-1.5 text-[11px] font-semibold text-white hover:opacity-90">
+                          <Camera className="h-3.5 w-3.5" />
+                          {values.photo ? "Change Photo" : "Upload Photo"}
+                          <input
+                            type="file"
+                            accept="image/*"
+                            className="hidden"
+                            onChange={pick((dataUrl) => {
+                              setFieldValue("photo", dataUrl);
+                            })}
+                          />
+                        </label>
+                        {values.photo && (
+                          <button
+                            type="button"
+                            onClick={() => setFieldValue("photo", "")}
+                            className="rounded-lg border border-[var(--bd)] px-2.5 py-1.5 text-[11px] font-semibold text-[var(--mu)] hover:text-rose-600"
+                          >
+                            Remove
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <FormInput
                       name="name"

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { X } from "lucide-react";
 import S from "../../data/content";
 import { LV } from "../../data/constants";
 import { api } from "../../api/client";
@@ -26,6 +27,13 @@ export function HomePage() {
   const navigate = useNavigate();
   const { data: all = [] } = useCourses();
   const [cmsSections, setCmsSections] = useState([]);
+  const [bannerDismissed, setBannerDismissed] = useState(() => {
+    try {
+      return sessionStorage.getItem("dismiss_announcement_bar") === "1";
+    } catch {
+      return false;
+    }
+  });
 
   useEffect(() => {
     let active = true;
@@ -63,7 +71,26 @@ export function HomePage() {
 
   return (
     <>
-      <div className="nt">{announcementText}</div>
+      {!bannerDismissed && (
+        <div className="nt relative flex items-center justify-center px-10">
+          <span>{announcementText}</span>
+          <button
+            type="button"
+            aria-label="Close announcement"
+            onClick={() => {
+              setBannerDismissed(true);
+              try {
+                sessionStorage.setItem("dismiss_announcement_bar", "1");
+              } catch {
+                // ignore
+              }
+            }}
+            className="absolute right-3 top-1/2 -translate-y-1/2 flex h-6 w-6 items-center justify-center rounded-full hover:bg-black/10 transition-colors cursor-pointer"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      )}
 
       <section className="hero">
         <div className="w">

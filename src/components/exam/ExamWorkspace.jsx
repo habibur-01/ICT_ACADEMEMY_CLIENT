@@ -17,12 +17,14 @@ import {
   Search,
   Send,
   Trash2,
+  Upload,
   X,
 } from "lucide-react";
 import { useExamDetail, useExamSystem } from "../../hooks/useExamSystem";
+import { examSystemService } from "../../server/exam/examService";
 import { api } from "../../api/client";
 import { FormInput, SelectField } from "../ui";
-import { confirmAction, errorToast } from "../../utils/alert";
+import { confirmAction, errorToast, successToast } from "../../utils/alert";
 
 const examSchema = Yup.object({
   title: Yup.string().trim().required("Exam title is required"),
@@ -62,6 +64,10 @@ export default function ExamWorkspace({ scope = "admin", mode = "overview" }) {
   const [qSample, setQSample] = useState("");
   const [qAttachment, setQAttachment] = useState(null);
   const qFileRef = useRef(null);
+  const [questionTab, setQuestionTab] = useState("manual");
+  const [importedQuestions, setImportedQuestions] = useState([]);
+  const [parsingFile, setParsingFile] = useState(false);
+  const importFileRef = useRef(null);
 
   useEffect(() => {
     const paramId = searchParams.get("examId");
@@ -80,6 +86,7 @@ export default function ExamWorkspace({ scope = "admin", mode = "overview" }) {
     publishResults,
     deleteExam,
     addQuestion,
+    addQuestionsBulk,
     deleteQuestion,
     evaluateAttempt,
   } = useExamSystem(scope);
@@ -158,6 +165,87 @@ export default function ExamWorkspace({ scope = "admin", mode = "overview" }) {
       return matchesExam && matchesCourse && matchesSearch;
     });
   }, [attempts, search, courseFilter, mode, selectedExamId]);
+
+  const handleDownloadSampleTemplate = () => {
+    const sampleDoc = `<html><body style="font-family:Arial,sans-serif">
+<p>1. What is the binary equivalent of decimal 10?</p>
+<p>A) 1010</p>
+<p>B) 1100</p>
+<p>C) 1001</p>
+<p>D) 1110</p>
+<p>Answer: A</p>
+<br/>
+<p>2. Which HTML tag is used to create a hyperlink?</p>
+<p>A) &lt;link&gt;</p>
+<p>B) &lt;a&gt;</p>
+<p>C) &lt;href&gt;</p>
+<p>D) &lt;url&gt;</p>
+<p>Answer: B</p>
+</body></html>`;
+    const blob = new Blob([sampleDoc], { type: "application/msword" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "mcq-sample-template.doc";
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const handleImportFileChange = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file || !selectedExam) return;
+
+    const ext = file.name.split(".").pop()?.toLowerCase();
+    if (!["pdf", "docx", "doc"].includes(ext)) {
+      errorToast("Unsupported file format. Please upload a .pdf, .docx, or .doc file.");
+      return;
+    }
+
+    setParsingFile(true);
+    try {
+      const dataUrl = await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result || ""));
+        reader.onerror = () => reject(new Error("Could not read file."));
+        reader.readAsDataURL(file);
+      });
+      const res = await examSystemService.parseQuestionFile(
+        scope,
+        selectedExam.id,
+        { file_name: file.name, file_data: dataUrl }
+      );
+      const list = Array.isArray(res?.questions) ? res.questions : [];
+      if (!list.length) {
+        errorToast(
+          "No MCQ blocks detected. Format questions as: 1. Question, A) Option 1, B) Option 2, C) Option 3, D) Option 4, Answer: A"
+        );
+        setImportedQuestions([]);
+        return;
+      }
+      setImportedQuestions(list);
+      successToast(`Parsed ${list.length} MCQ question(s) from ${ext.toUpperCase()}.`);
+    } catch (err) {
+      errorToast(
+        err?.response?.data?.message || err?.message || "Failed to parse file."
+      );
+    } finally {
+      setParsingFile(false);
+    }
+  };
+
+  const handleConfirmBulkImport = () => {
+    if (!selectedExam || !importedQuestions.length) return;
+    addQuestionsBulk.mutate(
+      { examId: selectedExam.id, questions: importedQuestions },
+      {
+        onSuccess: () => {
+          setImportedQuestions([]);
+          setQuestionTab("manual");
+        },
+      }
+    );
+  };
 
   const handleDeleteExam = async (exam) => {
     const res = await confirmAction({
@@ -634,14 +722,205 @@ const toLocalInput = (val) => {
 
           {selectedExam && (
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-              <form
-                onSubmit={handleAddQuestion}
-                className="space-y-4 rounded-xl bg-white p-5 shadow-sm"
-              >
-                <h3 className="flex items-center gap-2 text-base font-bold text-gray-800">
-                  <HelpCircle size={18} className="text-indigo-600" />
-                  Add {selectedExam.type.toUpperCase()} Question
-                </h3>
+              <div className="space-y-4 rounded-xl bg-white p-5 shadow-sm">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-gray-100 pb-3">
+                  <h3 className="flex items-center gap-2 text-base font-bold text-gray-800">
+                    <HelpCircle size={18} className="text-indigo-600" />
+                    Add {selectedExam.type.toUpperCase()} Question
+                  </h3>
+
+                  {selectedExam.type === "mcq" && (
+                    <div className="inline-flex rounded-lg border border-gray-200 bg-gray-50 p-0.5 text-xs font-semibold">
+                      <button
+                        type="button"
+                        onClick={() => setQuestionTab("manual")}
+                        className={`rounded-md px-3 py-1.5 transition-colors ${
+                          questionTab === "manual"
+                            ? "bg-indigo-600 text-white"
+                            : "text-gray-600 hover:text-gray-900"
+                        }`}
+                      >
+                        Manual Form
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setQuestionTab("import")}
+                        className={`inline-flex items-center gap-1 rounded-md px-3 py-1.5 transition-colors ${
+                          questionTab === "import"
+                            ? "bg-indigo-600 text-white"
+                            : "text-gray-600 hover:text-gray-900"
+                        }`}
+                      >
+                        <Upload size={12} />
+                        Import File
+                      </button>
+                    </div>
+                  )}
+                </div>
+
+                {selectedExam.type === "mcq" && questionTab === "import" ? (
+                  <div className="space-y-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-indigo-100 bg-indigo-50/60 p-3.5 text-xs">
+                      <div>
+                        <p className="font-bold text-indigo-900">
+                          Import MCQs from PDF or Word (.docx / .doc)
+                        </p>
+                        <p className="mt-0.5 text-indigo-700">
+                          Format: 1. Question, A) Option 1, B) Option 2, C) Option 3, D) Option 4, Answer: A
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={handleDownloadSampleTemplate}
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-200 bg-white px-3 py-1.5 font-semibold text-indigo-700 hover:bg-indigo-50"
+                      >
+                        <Download size={13} />
+                        Sample Doc
+                      </button>
+                    </div>
+
+                    <div className="rounded-xl border-2 border-dashed border-gray-200 bg-gray-50 p-6 text-center">
+                      <FileText className="mx-auto mb-2 h-8 w-8 text-indigo-500" />
+                      <p className="text-xs font-semibold text-gray-700">
+                        Select a PDF (.pdf) or Word (.docx / .doc) file
+                      </p>
+                      <input
+                        ref={importFileRef}
+                        type="file"
+                        accept=".pdf,.docx,.doc"
+                        onChange={handleImportFileChange}
+                        className="hidden"
+                      />
+                      <button
+                        type="button"
+                        disabled={parsingFile}
+                        onClick={() => importFileRef.current?.click()}
+                        className="mt-3 inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-4 py-2 text-xs font-semibold text-white hover:bg-indigo-700 disabled:opacity-60"
+                      >
+                        {parsingFile ? (
+                          <Loader2 size={14} className="animate-spin" />
+                        ) : (
+                          <Upload size={14} />
+                        )}
+                        {parsingFile ? "Parsing File..." : "Choose File"}
+                      </button>
+                    </div>
+
+                    {importedQuestions.length > 0 && (
+                      <div className="space-y-3">
+                        <div className="flex items-center justify-between">
+                          <p className="text-xs font-bold text-gray-700">
+                            Preview ({importedQuestions.length} questions ready)
+                          </p>
+                          <button
+                            type="button"
+                            onClick={() => setImportedQuestions([])}
+                            className="text-xs font-semibold text-red-600 hover:underline"
+                          >
+                            Clear All
+                          </button>
+                        </div>
+
+                        <div className="max-h-72 space-y-2.5 overflow-y-auto pr-1">
+                          {importedQuestions.map((item, idx) => (
+                            <div
+                              key={idx}
+                              className="rounded-xl border border-gray-200 bg-gray-50/70 p-3 text-xs space-y-2"
+                            >
+                              <div className="flex items-start justify-between gap-2">
+                                <p className="font-bold text-gray-800">
+                                  {idx + 1}. {item.question}
+                                </p>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setImportedQuestions((prev) =>
+                                      prev.filter((_, i) => i !== idx)
+                                    )
+                                  }
+                                  className="text-gray-400 hover:text-red-600 shrink-0"
+                                >
+                                  <Trash2 size={13} />
+                                </button>
+                              </div>
+                              <div className="grid grid-cols-2 gap-1.5 text-[11px] text-gray-600">
+                                {item.options.map((opt, oIdx) => (
+                                  <span
+                                    key={oIdx}
+                                    className={`rounded px-2 py-1 border ${
+                                      item.correct_index === oIdx
+                                        ? "border-emerald-300 bg-emerald-50 font-semibold text-emerald-700"
+                                        : "border-gray-200 bg-white"
+                                    }`}
+                                  >
+                                    {String.fromCharCode(65 + oIdx)}. {opt}
+                                  </span>
+                                ))}
+                              </div>
+                              <div className="flex items-center gap-3 pt-1">
+                                <label className="flex items-center gap-1.5 text-[11px] font-semibold text-gray-600">
+                                  Correct:
+                                  <select
+                                    value={item.correct_index}
+                                    onChange={(e) => {
+                                      const val = Number(e.target.value);
+                                      setImportedQuestions((prev) =>
+                                        prev.map((q, i) =>
+                                          i === idx ? { ...q, correct_index: val } : q
+                                        )
+                                      );
+                                    }}
+                                    className="rounded border border-gray-300 bg-white px-2 py-0.5 text-[11px]"
+                                  >
+                                    {item.options.map((_, oIdx) => (
+                                      <option key={oIdx} value={oIdx}>
+                                        Option {oIdx + 1} ({String.fromCharCode(65 + oIdx)})
+                                      </option>
+                                    ))}
+                                  </select>
+                                </label>
+                                <label className="flex items-center gap-1.5 text-[11px] font-semibold text-gray-600">
+                                  Marks:
+                                  <input
+                                    type="number"
+                                    min={1}
+                                    value={item.marks}
+                                    onChange={(e) => {
+                                      const val = Math.max(1, Number(e.target.value) || 1);
+                                      setImportedQuestions((prev) =>
+                                        prev.map((q, i) =>
+                                          i === idx ? { ...q, marks: val } : q
+                                        )
+                                      );
+                                    }}
+                                    className="w-14 rounded border border-gray-300 bg-white px-2 py-0.5 text-[11px]"
+                                  />
+                                </label>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+
+                        <button
+                          type="button"
+                          disabled={addQuestionsBulk.isPending}
+                          onClick={handleConfirmBulkImport}
+                          className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-emerald-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-60"
+                        >
+                          {addQuestionsBulk.isPending ? (
+                            <Loader2 size={16} className="animate-spin" />
+                          ) : (
+                            <CheckCircle2 size={16} />
+                          )}
+                          {addQuestionsBulk.isPending
+                            ? "Importing..."
+                            : `Import ${importedQuestions.length} Questions`}
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  <form onSubmit={handleAddQuestion} className="space-y-4">
 
                 <FormInput
                   as="textarea"
@@ -763,6 +1042,8 @@ const toLocalInput = (val) => {
                   {addQuestion.isPending ? "Adding..." : "Add Question"}
                 </button>
               </form>
+                )}
+              </div>
 
               <div className="space-y-3 rounded-xl bg-white p-5 shadow-sm">
                 <h3 className="text-base font-bold text-gray-800">

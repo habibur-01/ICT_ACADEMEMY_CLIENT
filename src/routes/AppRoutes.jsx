@@ -24,6 +24,7 @@ import { CoursesPage } from "../pages/common/CoursesPage";
 import { CourseDetailPage } from "../pages/common/CourseDetailPage";
 import { PublicTestsPage } from "../pages/common/PublicTestsPage";
 import { FeesPage } from "../pages/common/FeesPage";
+import { InstructorsPage } from "../pages/common/InstructorsPage";
 
 // Student Routes
 import { PolicyPage } from "../pages/common/PolicyPage";
@@ -85,6 +86,7 @@ import { AdminReportsPage } from "../pages/admin/AdminReportsPage";
 import { AdminCmsPage } from "../pages/admin/AdminCmsPage";
 import { AdminRolesPage } from "../pages/admin/AdminRolesPage";
 import { AdminActivityLogsPage } from "../pages/admin/AdminActivityLogsPage";
+import { AdminAuthSettingsPage } from "../pages/admin/AdminAuthSettingsPage";
 import { AdminAutoCertificatesPage } from "../pages/admin/AdminAutoCertificatesPage";
 import { AdminPaymentGatewayPage } from "../pages/admin/AdminPaymentGatewayPage";
 import { AdminRevenuePage } from "../pages/admin/AdminRevenuePage";
@@ -102,6 +104,7 @@ export function AppRoutes() {
         <Route path="/course-fees" element={<FeesPage />} />
         <Route path="/privacy" element={<PolicyPage type="privacy" />} />
         <Route path="/refund" element={<PolicyPage type="refund" />} />
+        <Route path="/instructors" element={<InstructorsPage />} />
         {/* Auth Routes */}
         <Route
           path="/login"
@@ -230,6 +233,7 @@ export function AppRoutes() {
         {/* Website & System Direct Routes */}
         <Route path="cms" element={<AdminCmsPage />} />
         <Route path="roles" element={<AdminRolesPage />} />
+        <Route path="auth-settings" element={<AdminAuthSettingsPage />} />
         <Route path="activity-logs" element={<AdminActivityLogsPage />} />
         <Route
           path="automated-certificates"

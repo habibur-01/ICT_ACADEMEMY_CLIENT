@@ -153,7 +153,10 @@
   background: radial-gradient(circle at 70% 20%, #3a3fd8 0, #0b1030 62%);
   color: #fff;
   text-align: center;
-  padding: 76px 0 88px;
+  min-height: calc(100vh - 220px);
+  display: flex;
+  align-items: center;
+  padding: 96px 0 108px;
   position: relative;
   overflow: hidden;
 }
@@ -175,7 +178,7 @@
 .hero h1 {
   font-family: Poppins, "Hind Siliguri", sans-serif;
   font-weight: 800;
-  font-size: 50px;
+  font-size: 54px;
   line-height: 1.2;
   letter-spacing: -1px;
   margin: 0 0 10px;

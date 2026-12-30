@@ -1,35 +1,50 @@
+import { useState } from "react";
+import { Link } from "react-router-dom";
+import { ArrowRight } from "lucide-react";
 import { useInstructors } from "../hooks/useCourses";
+import { InstructorCard, InstructorDetailModal } from "./InstructorCard";
 
 export function TeamSection() {
-  const { data: t = [] } = useInstructors();
+  const { data: instructors = [] } = useInstructors();
+  const [selected, setSelected] = useState(null);
+  const featured = instructors.slice(0, 3);
+
   return (
     <>
       <h2>আমাদের শিক্ষক প্যানেল</h2>
       <p className="sub text-[var(--mu)]">
         অভিজ্ঞ ও যত্নশীল শিক্ষকদের সাথে শিখুন
       </p>
-      <div className="gr flex flex-wrap justify-center gap-[18px]">
-        {t?.map((x) => (
-          <div
-            className="c tc bg-[var(--cd)] border border-[var(--bd)] rounded-2xl p-[18px] text-center"
-            key={x.id}
-          >
-            {x?.photo ? (
-              <img
-                className="w-[82px] h-[82px] rounded-full object-cover mx-auto mb-2.5 block border-[3px] border-[var(--bd)]"
-                src={x?.photo}
-                alt={x?.name}
+
+      {featured.length > 0 && (
+        <>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+            {featured.map((inst, idx) => (
+              <InstructorCard
+                key={inst.id}
+                index={idx}
+                instructor={inst}
+                onSelect={setSelected}
               />
-            ) : (
-              <div className="w-[82px] h-[82px] rounded-full mx-auto mb-2.5 bg-[linear-gradient(135deg,var(--ac),var(--pr))] text-white grid place-items-center text-[28px] font-bold">
-                {x?.name[0]}
-              </div>
-            )}
-            <h3 className="m-0 mb-1 text-[17px] font-bold">{x.name}</h3>
-            <small className="text-[var(--mu)]">{x?.role}</small>
+            ))}
           </div>
-        ))}
-      </div>
+
+          <div className="mt-8 flex justify-center">
+            <Link
+              to="/instructors"
+              className="inline-flex items-center gap-2 rounded-xl border border-[var(--bd)] bg-[var(--cd)] px-6 py-3 text-sm font-bold text-[var(--tx)] shadow-xs hover:border-[var(--pr)] hover:text-[var(--pr)] transition-all"
+            >
+              সব শিক্ষক দেখুন ({instructors.length})
+              <ArrowRight className="h-4 w-4" />
+            </Link>
+          </div>
+        </>
+      )}
+
+      <InstructorDetailModal
+        instructor={selected}
+        onClose={() => setSelected(null)}
+      />
     </>
   );
 }
