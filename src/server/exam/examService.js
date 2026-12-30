@@ -52,6 +52,21 @@ export const examSystemService = {
       await api.post(`${prefix(scope)}/exams/${examId}/questions`, payload)
     ),
 
+  addQuestionsBulk: async (scope = "admin", examId, questions) =>
+    unwrapList(
+      await api.post(`${prefix(scope)}/exams/${examId}/questions/bulk`, {
+        questions,
+      })
+    ),
+
+  parseQuestionFile: async (scope = "admin", examId, payload) =>
+    unwrapItem(
+      await api.post(
+        `${prefix(scope)}/exams/${examId}/questions/parse-file`,
+        payload
+      )
+    ),
+
   updateQuestion: async (scope = "admin", examId, questionId, payload) =>
     unwrapItem(
       await api.patch(

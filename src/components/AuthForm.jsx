@@ -11,27 +11,62 @@ import { AuthIllustration } from "./AuthIllustration";
 export function AuthForm({ reg = false }) {
   const [serverErr, setServerErr] = useState("");
   const [showPw, setShowPw] = useState(false);
+  const [otpPending, setOtpPending] = useState(null);
+  const [otpCode, setOtpCode] = useState("");
 
   const { login } = useAuth();
   const navigate = useNavigate();
 
   useEffect(() => {
     setServerErr("");
+    setOtpPending(null);
+    setOtpCode("");
   }, [reg]);
+
+  const routeByRole = (role) => {
+    if (role === "admin") return "/admin";
+    if (role === "teacher") return "/teacher";
+    return "/dashboard";
+  };
 
   const authMutation = useMutation({
     mutationFn: (payload) => api(reg ? "/register" : "/login", "POST", payload),
-    onSuccess: (d) => {
+    onSuccess: (d, variables) => {
       if (reg) {
-        successToast("Account created! Please verify your email.");
-        navigate("/verify-email", { state: { email: d.email } });
+        if (d.requireEmailVerification === false) {
+          successToast(d.message || "Account created! You can now log in.");
+          navigate("/login");
+        } else {
+          successToast("Account created! Please verify your email.");
+          navigate("/verify-email", { state: { email: d.email } });
+        }
+        return;
+      }
+      if (d.requiresOtp) {
+        successToast(d.message || "A 6-digit login OTP has been sent to your email.");
+        setOtpPending({
+          email: d.email || variables.email,
+          password: variables.password,
+        });
+        setOtpCode("");
         return;
       }
       successToast(`Welcome back, ${d.user?.name || "Student"}!`);
       login(d);
-      navigate(d.user.role === "admin" ? "/admin" : "/dashboard", {
-        replace: true,
-      });
+      navigate(routeByRole(d.user?.role), { replace: true });
+    },
+    onError: (err) => {
+      setServerErr(err.message);
+      errorToast(err.message);
+    },
+  });
+
+  const otpMutation = useMutation({
+    mutationFn: (payload) => api("/verify-login-otp", "POST", payload),
+    onSuccess: (d) => {
+      successToast(`Welcome back, ${d.user?.name || "Student"}!`);
+      login(d);
+      navigate(routeByRole(d.user?.role), { replace: true });
     },
     onError: (err) => {
       setServerErr(err.message);
@@ -69,6 +104,95 @@ export function AuthForm({ reg = false }) {
           </div>
         </div>
 
+        {otpPending && !reg ? (
+          <form
+            className="px-5 pt-6 pb-7 lg:px-[34px] lg:py-9 flex flex-col justify-center"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (otpMutation.isPending) return;
+              setServerErr("");
+              otpMutation.mutate({
+                email: otpPending.email,
+                otp: otpCode.trim(),
+              });
+            }}
+            noValidate
+          >
+            <h2 className="m-0 text-xl font-bold text-[var(--tx)]">
+              Enter Login OTP
+            </h2>
+            <p className="mt-1.5 mb-5 text-sm text-[var(--mu)]">
+              We sent a 6-digit verification code to{" "}
+              <strong className="text-[var(--tx)]">{otpPending.email}</strong>.
+            </p>
+
+            <div className="mb-4">
+              <label
+                htmlFor="login-otp"
+                className="block mb-1.5 text-[13.5px] font-semibold text-[var(--tx)]"
+              >
+                6-Digit OTP Code
+              </label>
+              <input
+                id="login-otp"
+                type="text"
+                inputMode="numeric"
+                maxLength={6}
+                placeholder="123456"
+                value={otpCode}
+                onChange={(e) =>
+                  setOtpCode(e.target.value.replace(/\D/g, "").slice(0, 6))
+                }
+                className="w-full rounded-[10px] border border-[var(--bd)] bg-[var(--bg)] px-3.5 py-2.5 text-center text-lg font-bold tracking-[6px] text-[var(--tx)] outline-none focus:border-[var(--ac)]"
+              />
+            </div>
+
+            {serverErr && (
+              <div
+                className="flex items-center gap-2 px-3 py-2.5 mb-3.5 rounded-[10px] bg-[rgba(229,50,45,0.1)] border border-[rgba(229,50,45,0.28)] text-[var(--pr)] text-[13.5px] font-medium"
+                role="alert"
+              >
+                <span>{serverErr}</span>
+              </div>
+            )}
+
+            <button
+              type="submit"
+              disabled={otpMutation.isPending || otpCode.length !== 6}
+              className="w-full py-3 px-[18px] border-0 rounded-[11px] bg-[linear-gradient(135deg,var(--pr),#c8231e)] text-white font-semibold text-[15px] cursor-pointer disabled:opacity-60"
+            >
+              {otpMutation.isPending ? "Verifying..." : "Verify & Sign In"}
+            </button>
+
+            <div className="mt-4 flex items-center justify-between text-xs">
+              <button
+                type="button"
+                disabled={authMutation.isPending}
+                onClick={() => {
+                  setServerErr("");
+                  authMutation.mutate({
+                    email: otpPending.email,
+                    password: otpPending.password,
+                  });
+                }}
+                className="font-semibold text-[var(--ac)] hover:underline bg-transparent border-0 cursor-pointer"
+              >
+                {authMutation.isPending ? "Resending..." : "Resend OTP"}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setOtpPending(null);
+                  setOtpCode("");
+                  setServerErr("");
+                }}
+                className="font-semibold text-[var(--mu)] hover:text-[var(--tx)] bg-transparent border-0 cursor-pointer"
+              >
+                Back to Login
+              </button>
+            </div>
+          </form>
+        ) : (
         <Formik
           enableReinitialize
           initialValues={
@@ -323,6 +447,7 @@ export function AuthForm({ reg = false }) {
             </form>
           )}
         </Formik>
+        )}
       </div>
     </div>
   );

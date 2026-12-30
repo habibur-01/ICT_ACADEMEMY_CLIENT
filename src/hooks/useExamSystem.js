@@ -101,6 +101,17 @@ export function useExamSystem(scope = "admin", filters = {}) {
       errorToast(getErrorMessage(err, "Failed to add question")),
   });
 
+  const addQuestionsBulk = useMutation({
+    mutationFn: ({ examId, questions }) =>
+      examSystemService.addQuestionsBulk(scope, examId, questions),
+    onSuccess: (created) => {
+      invalidate();
+      successToast(`Imported ${created?.length ?? 0} question(s) successfully`);
+    },
+    onError: (err) =>
+      errorToast(getErrorMessage(err, "Failed to import questions")),
+  });
+
   const deleteQuestion = useMutation({
     mutationFn: ({ examId, questionId }) =>
       examSystemService.deleteQuestion(scope, examId, questionId),
@@ -135,6 +146,7 @@ export function useExamSystem(scope = "admin", filters = {}) {
     publishResults,
     deleteExam,
     addQuestion,
+    addQuestionsBulk,
     deleteQuestion,
     evaluateAttempt,
   };

@@ -1,4 +1,5 @@
 
+import { Phone } from "lucide-react";
 import { Link } from "react-router-dom";
 
 export default function Footer() {
@@ -74,9 +75,9 @@ export default function Footer() {
             {/* Floating Helpline Button */}
             <a
                 href="tel:017XXXXXXXX"
-                className="fixed bottom-6 right-6 z-50 flex items-center gap-2 rounded-full bg-[#ff5a55] px-5 py-3 text-sm font-semibold text-white shadow-lg hover:bg-[#e94b46] transition"
+                className="fixed bottom-6 right-6 z-50 flex items-center gap-2 rounded-full bg-ok px-5 py-3 text-sm font-semibold text-white shadow-lg hover:bg-ok/80 transition"
             >
-                📞 হেল্পলাইন
+                <Phone size={16}  fill="currentColor"/> হেল্পলাইন
             </a>
         </>
     );

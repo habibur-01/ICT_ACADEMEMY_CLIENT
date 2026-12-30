@@ -54,10 +54,10 @@ export const CourseCard = ({ c }) => {
             type="button"
             className="inline-flex items-center gap-1.5 border border-[var(--bd)] bg-[var(--cd)] text-[var(--tx)] rounded-[10px] px-3 py-1.5 text-[13px] font-semibold cursor-pointer"
             onClick={() => addToCart(c)}
-            aria-label={`${c.title} কার্টে যোগ করুন`}
+            aria-label={`${c.title} কোর্সে এনরোল করুন`}
           >
             <ShoppingCart size={15} />
-            কার্টে যোগ
+            এনরোল করুন
           </button>
         </div>
       </div>

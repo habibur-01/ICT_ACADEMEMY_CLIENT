@@ -168,6 +168,13 @@ export const ADMIN_SECTIONS = [
             },
             {
                 type: 'link',
+                key: 'auth-settings',
+                to: '/admin/auth-settings',
+                label: 'Auth & Security',
+                icon: Settings,
+            },
+            {
+                type: 'link',
                 key: 'activity-logs',
                 to: '/admin/activity-logs',
                 label: 'Activity Logs',
